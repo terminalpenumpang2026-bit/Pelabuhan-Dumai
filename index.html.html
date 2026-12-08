@@ -1537,9 +1537,7 @@
           function applyLiveConfigFromStorage() {
             try {
               var latestText = localStorage.getItem(RUNNING_TEXT_STORAGE_KEY) || DEFAULT_RUNNING_TEXT;
-              if (inlineTickerText && inlineTickerText.textContent !== formatRunningTextForDisplay(latestText).toUpperCase()) {
-                applyRunningText(latestText);
-              }
+              applyRunningText(latestText);
             } catch (e) {}
             try {
               renderHeaderLogos();
@@ -1550,7 +1548,47 @@
                 applyTheme(latestTheme === "1");
               }
             } catch (e) {}
+            try {
+              applyAdaptiveFullscreenScale();
+            } catch (e) {}
           }
+
+          var tvSyncChannel = null;
+          try {
+            if (typeof BroadcastChannel === "function") {
+              tvSyncChannel = new BroadcastChannel("dumai_tv_live_sync_v1");
+              tvSyncChannel.onmessage = function (ev) {
+                if (!ev || !ev.data) return;
+                if (ev.data.type === "CONFIG_UPDATED") {
+                  applyLiveConfigFromStorage();
+                  ensureVideosPersistedOnStartup();
+                  renderDailyVideoScheduleList();
+                  renderAdVideoScheduleList();
+                  showAutoUpdateNotice("📡 Tampilan TV diperbarui langsung.");
+                } else if (ev.data.type === "DATA_UPDATED") {
+                  state.lastSignature = "";
+                  syncScheduleData(false);
+                }
+              };
+            }
+          } catch (e) {}
+
+          function broadcastTvSync(typeName) {
+            try {
+              if (tvSyncChannel) {
+                tvSyncChannel.postMessage({ type: typeName || "CONFIG_UPDATED", ts: Date.now() });
+              }
+            } catch (e) {}
+            try {
+              window.dispatchEvent(new CustomEvent("dumai:tv-sync", { detail: { type: typeName || "CONFIG_UPDATED" } }));
+            } catch (e) {}
+          }
+
+          window.addEventListener("dumai:tv-sync", function () {
+            applyLiveConfigFromStorage();
+            renderDailyVideoScheduleList();
+            renderAdVideoScheduleList();
+          });
 
           function applyRemoteTvConfigObject(cfgObj) {
             if (!cfgObj || typeof cfgObj !== "object") return;
@@ -2032,7 +2070,11 @@
 
           function applyRunningText(rawText) {
             if (!inlineTickerText) return;
-            inlineTickerText.textContent = formatRunningTextForDisplay(rawText).toUpperCase();
+            var formatted = formatRunningTextForDisplay(rawText).toUpperCase();
+            inlineTickerText.textContent = formatted;
+            inlineTickerText.style.animation = "none";
+            void inlineTickerText.offsetWidth;
+            inlineTickerText.style.animation = "";
           }
 
           var initialRunningText = localStorage.getItem(RUNNING_TEXT_STORAGE_KEY) || DEFAULT_RUNNING_TEXT;
@@ -3461,6 +3503,8 @@
 
             state.lastRemoteConfigSig = "";
             applyRemoteTvConfigObject(parsedEditor);
+            applyLiveConfigFromStorage();
+            broadcastTvSync("CONFIG_UPDATED");
 
             if (remoteLogoLeftFile) remoteLogoLeftFile.value = "";
             if (remoteLogoRightFile) remoteLogoRightFile.value = "";
@@ -3477,7 +3521,7 @@
             showRemoteConfigFeedback("✅ " + summaryParts.join(", ") + "!", false);
             setTimeout(function () {
               if (remoteConfigModal) remoteConfigModal.classList.remove("open");
-            }, 850);
+            }, 350);
           } finally {
             saveRemoteConfigBtn.disabled = false;
             saveRemoteConfigBtn.textContent = "Terapkan & Simpan";
