@@ -1211,7 +1211,16 @@
   <!-- Modal Kontrol Jarak Jauh TV -->
   <div class="modal-backdrop" id="remoteConfigModal">
     <div class="modal-card" style="max-width: 560px;">
-      <h3>🌐 Kontrol Jarak Jauh TV (Tanpa Perlu URL)</h3>
+      <h3>🌐 Kontrol Jarak Jauh TV (Hemat Kuota Apps Script Free)</h3>
+
+      <div class="form-group" style="padding:0.65rem;border-radius:10px;border:1px solid rgba(56,189,248,0.4);background:rgba(56,189,248,0.08);">
+        <label for="remoteEndpointUrlInput">URL Sinkronisasi Jarak Jauh (Google Apps Script / JSON)</label>
+        <div style="display:flex;gap:0.45rem;">
+          <input type="text" id="remoteEndpointUrlInput" placeholder="https://script.google.com/macros/s/XXXX/exec" style="flex:1;" />
+          <button type="button" class="btn-secondary" id="testRemoteUrlNowBtn" style="white-space:nowrap;">🔄 Tarik Sekarang</button>
+        </div>
+        <div class="form-hint">Isi 1 kali di perangkat TV agar setiap perubahan di <strong>Google Sheets / Apps Script Free</strong> (teks, tema, logo, video harian/iklan) otomatis masuk ke TV tiap <strong>15 detik</strong> (aman kuota gratis) tanpa menyentuh TV.</div>
+      </div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;">
         <div class="form-group">
@@ -1250,8 +1259,8 @@
 
       <div class="form-group">
         <label for="remoteConfigEditorJson">Pengaturan Teks, Tema &amp; Konfigurasi (Bisa Diedit Langsung)</label>
-        <textarea id="remoteConfigEditorJson" rows="7"></textarea>
-        <div class="form-hint">File logo &amp; video yang dipilih di atas otomatis disimpan ke perangkat dan langsung diterapkan saat klik <strong>Terapkan &amp; Simpan</strong>—tidak memerlukan URL sama sekali.</div>
+        <textarea id="remoteConfigEditorJson" rows="6"></textarea>
+        <div class="form-hint">Klik <strong>Terapkan &amp; Simpan</strong> untuk langsung menerapkan perubahan ke layar TV.</div>
       </div>
       <div id="remoteConfigFeedback" class="form-hint" style="margin-top:0.5rem;padding:0.5rem 0.7rem;border-radius:8px;background:var(--bg);border:1px solid var(--border);display:none;"></div>
       <div class="modal-actions">
@@ -1414,6 +1423,7 @@
       var INLINE_REMOTE_CONFIG_KEY = "dumai_inline_remote_config_v1";
       var ROWS_PER_SLIDE = 8;
       var SLIDE_INTERVAL_MS = 8000;
+      var REMOTE_SYNC_INTERVAL_MS = 15000;
 
       function getDefaultInlineRemoteConfig() {
         return {
@@ -1443,6 +1453,7 @@
         lastSignature: "",
         lastRemoteConfigSig: "",
         isFetching: false,
+        isRemoteSyncing: false,
         activeVideoScheduleId: null,
         activeVideoTimer: null,
         videoQueue: [],
@@ -1686,20 +1697,30 @@
             }
           }
 
-          async function syncRemoteTvConfig() {
+          async function syncRemoteTvConfig(forceApply) {
+            if (state.isRemoteSyncing) return { ok: false, error: "Sedang sinkronisasi..." };
             var remoteUrl = getActiveRemoteConfigUrl();
             if (!remoteUrl) {
               var inlineCfg = loadInlineRemoteConfig();
-              applyRemoteTvConfigObject(inlineCfg, false);
-              return;
+              applyRemoteTvConfigObject(inlineCfg, Boolean(forceApply));
+              return { ok: true, mode: "local" };
             }
+            state.isRemoteSyncing = true;
             try {
               var sep = remoteUrl.indexOf("?") === -1 ? "?" : "&";
-              var res = await fetch(remoteUrl + sep + "_sync=" + Date.now(), { cache: "no-store" });
-              if (!res || !res.ok) return;
+              var res = await fetch(remoteUrl + sep + "_sync=" + Date.now(), {
+                cache: "no-store",
+                redirect: "follow"
+              });
+              if (!res || !res.ok) return { ok: false, error: "HTTP " + (res ? res.status : "Error") };
               var json = await res.json();
-              applyRemoteTvConfigObject(json, false);
-            } catch (e) {}
+              applyRemoteTvConfigObject(json, Boolean(forceApply));
+              return { ok: true, mode: "remote" };
+            } catch (e) {
+              return { ok: false, error: (e && e.message) || "Gagal terhubung ke URL jarak jauh" };
+            } finally {
+              state.isRemoteSyncing = false;
+            }
           }
 
           window.addEventListener("storage", function (ev) {
@@ -3371,13 +3392,15 @@
           }
 
           /* =========================
-             4B. MODAL KONTROL JARAK JAUH TV (TANPA URL)
+             4B. MODAL KONTROL JARAK JAUH TV
              ========================= */
           var remoteConfigModal = document.getElementById("remoteConfigModal");
           var openRemoteConfigModalBtn = document.getElementById("openRemoteConfigModalBtn");
           var closeRemoteConfigModalBtn = document.getElementById("closeRemoteConfigModalBtn");
           var saveRemoteConfigBtn = document.getElementById("saveRemoteConfigBtn");
           var clearRemoteConfigBtn = document.getElementById("clearRemoteConfigBtn");
+          var remoteEndpointUrlInput = document.getElementById("remoteEndpointUrlInput");
+          var testRemoteUrlNowBtn = document.getElementById("testRemoteUrlNowBtn");
           var remoteLogoLeftFile = document.getElementById("remoteLogoLeftFile");
           var remoteLogoRightFile = document.getElementById("remoteLogoRightFile");
           var remoteDailyVideoFiles = document.getElementById("remoteDailyVideoFiles");
@@ -3415,8 +3438,40 @@
             });
           }
 
+          if (testRemoteUrlNowBtn) {
+            testRemoteUrlNowBtn.addEventListener("click", async function () {
+              var rawUrl = (remoteEndpointUrlInput && remoteEndpointUrlInput.value || "").trim();
+              if (!rawUrl) {
+                showRemoteConfigFeedback("⚠️ Masukkan URL Google Apps Script / JSON terlebih dahulu.", true);
+                return;
+              }
+              try {
+                localStorage.setItem(REMOTE_CONFIG_STORAGE_KEY, rawUrl);
+              } catch (e) {}
+              testRemoteUrlNowBtn.disabled = true;
+              testRemoteUrlNowBtn.textContent = "Menarik...";
+              showRemoteConfigFeedback("⏳ Menghubungkan ke URL jarak jauh...", false);
+              var res = await syncRemoteTvConfig(true);
+              testRemoteUrlNowBtn.disabled = false;
+              testRemoteUrlNowBtn.textContent = "🔄 Tarik Sekarang";
+              if (res && res.ok) {
+                var updatedInline = loadInlineRemoteConfig();
+                updatedInline.runningText = localStorage.getItem(RUNNING_TEXT_STORAGE_KEY) || updatedInline.runningText;
+                if (remoteConfigEditorJson) {
+                  remoteConfigEditorJson.value = JSON.stringify(updatedInline, null, 2);
+                }
+                showRemoteConfigFeedback("✅ Terhubung! TV kini otomatis sinkron dari Apps Script Free tiap 15 detik.", false);
+              } else {
+                showRemoteConfigFeedback("❌ Gagal menarik konfigurasi: " + ((res && res.error) || "Periksa URL & pastikan Deploy Apps Script diatur ke Anyone."), true);
+              }
+            });
+          }
+
           if (openRemoteConfigModalBtn && remoteConfigModal) {
             openRemoteConfigModalBtn.addEventListener("click", function () {
+              if (remoteEndpointUrlInput) {
+                remoteEndpointUrlInput.value = getActiveRemoteConfigUrl();
+              }
               var curCfg = loadInlineRemoteConfig();
               curCfg.runningText = localStorage.getItem(RUNNING_TEXT_STORAGE_KEY) || curCfg.runningText || DEFAULT_RUNNING_TEXT;
               var savedThemeFlag = localStorage.getItem(THEME_STORAGE_KEY);
@@ -3448,6 +3503,7 @@
                 localStorage.setItem(THEME_STORAGE_KEY, "1");
               } catch (e) {}
               var defCfg = getDefaultInlineRemoteConfig();
+              if (remoteEndpointUrlInput) remoteEndpointUrlInput.value = "";
               if (remoteLogoLeftFile) remoteLogoLeftFile.value = "";
               if (remoteLogoRightFile) remoteLogoRightFile.value = "";
               if (remoteDailyVideoFiles) remoteDailyVideoFiles.value = "";
@@ -3462,6 +3518,15 @@
 
           if (saveRemoteConfigBtn) {
             saveRemoteConfigBtn.addEventListener("click", async function () {
+              var remoteUrlVal = (remoteEndpointUrlInput && remoteEndpointUrlInput.value || "").trim();
+              try {
+                if (remoteUrlVal) {
+                  localStorage.setItem(REMOTE_CONFIG_STORAGE_KEY, remoteUrlVal);
+                } else {
+                  localStorage.removeItem(REMOTE_CONFIG_STORAGE_KEY);
+                }
+              } catch (e) {}
+
               var editorRaw = (remoteConfigEditorJson && remoteConfigEditorJson.value || "").trim();
               var parsedEditor = {};
 
@@ -3480,6 +3545,17 @@
               saveRemoteConfigBtn.disabled = true;
               saveRemoteConfigBtn.textContent = "Menerapkan...";
               try {
+                if (remoteUrlVal) {
+                  var remoteSyncRes = await syncRemoteTvConfig(true);
+                  if (remoteSyncRes && remoteSyncRes.ok) {
+                    showRemoteConfigFeedback("✅ URL Apps Script tersimpan & TV otomatis sinkron tiap 15 detik!", false);
+                    setTimeout(function () {
+                      if (remoteConfigModal) remoteConfigModal.classList.remove("open");
+                    }, 350);
+                    return;
+                  }
+                }
+
                 var lFile = remoteLogoLeftFile && remoteLogoLeftFile.files && remoteLogoLeftFile.files[0];
                 var rFile = remoteLogoRightFile && remoteLogoRightFile.files && remoteLogoRightFile.files[0];
                 var dailyFiles = remoteDailyVideoFiles && remoteDailyVideoFiles.files ? Array.from(remoteDailyVideoFiles.files) : [];
@@ -3830,17 +3906,21 @@
           if (manualRefreshBtn) {
             manualRefreshBtn.addEventListener("click", function () {
               syncScheduleData(true);
-              syncRemoteTvConfig();
+              syncRemoteTvConfig(true);
             });
           }
 
           syncScheduleData(false);
-          syncRemoteTvConfig();
+          syncRemoteTvConfig(false);
+
           setInterval(function () {
             applyLiveConfigFromStorage();
-            syncRemoteTvConfig();
             syncScheduleData(false);
           }, 5000);
+
+          setInterval(function () {
+            syncRemoteTvConfig(false);
+          }, REMOTE_SYNC_INTERVAL_MS);
 
           setTimeout(checkForLivePageUpdate, 8000);
           setInterval(checkForLivePageUpdate, 20000);
@@ -3848,7 +3928,7 @@
           document.addEventListener("visibilitychange", function () {
             if (!document.hidden) {
               applyLiveConfigFromStorage();
-              syncRemoteTvConfig();
+              syncRemoteTvConfig(false);
               ensureVideosPersistedOnStartup();
               syncScheduleData(false);
               checkScheduledVideosTick();
