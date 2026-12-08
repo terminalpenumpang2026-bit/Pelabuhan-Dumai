@@ -736,11 +736,10 @@
 
     .scheduled-video-panel {
       display: none;
-      flex: 1;
       width: 100%;
       height: 100%;
       min-height: 260px;
-      background: #020617;
+      background: #000000;
       position: relative;
       align-items: center;
       justify-content: center;
@@ -749,34 +748,55 @@
 
     .scheduled-video-panel.active {
       display: flex;
-      animation: tableSlideFade 0.4s ease;
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      min-width: 100vw;
+      min-height: 100dvh;
+      max-width: 100vw;
+      max-height: 100dvh;
+      margin: 0;
+      padding: 0;
+      border-radius: 0 !important;
+      z-index: 99980;
+      animation: tableSlideFade 0.35s ease;
     }
 
     .scheduled-video-panel video,
-    .scheduled-video-panel iframe {
-      width: 100%;
-      height: 100%;
-      max-width: 100%;
-      max-height: 100%;
+    .scheduled-video-panel iframe,
+    #scheduledVideoMount {
+      position: absolute;
+      inset: 0;
+      width: 100vw !important;
+      height: 100dvh !important;
+      min-width: 100%;
+      min-height: 100%;
+      max-width: none !important;
+      max-height: none !important;
+      margin: 0;
+      padding: 0;
       border: 0;
-      object-fit: contain;
+      object-fit: fill !important;
       background: #000000;
-      transition: width 0.2s ease, height 0.2s ease;
     }
 
-    body.is-fullscreen .scheduled-video-panel {
-      width: 100%;
-      height: 100%;
-      border-radius: calc(12px * var(--tv-scale));
+    body.is-fullscreen .scheduled-video-panel.active {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      border-radius: 0 !important;
+      z-index: 99995;
     }
 
     body.is-fullscreen .scheduled-video-panel video,
     body.is-fullscreen .scheduled-video-panel iframe {
-      width: 100%;
-      height: 100%;
-      max-width: 100vw;
-      max-height: 100%;
-      object-fit: contain;
+      width: 100vw !important;
+      height: 100dvh !important;
+      max-width: none !important;
+      max-height: none !important;
+      object-fit: fill !important;
     }
 
     .scheduled-video-unmute-btn {
@@ -866,6 +886,7 @@
       font-size: clamp(0.7rem, 0.8vw, 0.85rem);
       background: var(--badge-info-bg);
       color: var(--badge-info-text);
+      margin-right: 0.25rem;
     }
 
     .status-badge {
@@ -938,6 +959,7 @@
     .form-group input[type="file"],
     .form-group input[type="time"],
     .form-group input[type="number"],
+    .form-group select,
     .form-group textarea {
       width: 100%;
       padding: 0.5rem 0.7rem;
@@ -1059,6 +1081,7 @@
             <div class="header-meta">
               <span class="live-pill"><span class="pulse-dot"></span> <span id="liveClock">Memuat waktu WIB...</span></span>
               <button type="button" class="action-btn" id="fullscreenToggleBtn">⛶ Layar Penuh</button>
+              <button type="button" class="action-btn" id="openMasterDataModalBtn">🗄️ Data Master</button>
               <button type="button" class="action-btn" id="openLogoModalBtn">🖼️ Atur Logo</button>
               <button type="button" class="action-btn" id="openVideoModalBtn">🎬 Video Harian</button>
               <button type="button" class="action-btn" id="openAdVideoModalBtn">📺 Video Iklan</button>
@@ -1129,6 +1152,63 @@
     </section>
   </main>
 
+  <!-- Modal Pengaturan Sumber Data Master -->
+  <div class="modal-backdrop" id="masterDataModal">
+    <div class="modal-card" style="max-width: 520px;">
+      <h3>🗄️ Pengaturan Sumber Data Master</h3>
+      <div class="form-group">
+        <label for="masterSourceType">Pilih Tipe Sumber Data Master</label>
+        <select id="masterSourceType">
+          <option value="gsheet">Google Sheets (Publish to Web CSV / Sheet ID)</option>
+          <option value="ptosr">API PTOS-R (https://ptosr.pelindo.co.id/ScheduleBoard)</option>
+        </select>
+      </div>
+
+      <div id="gsheetMasterFields">
+        <div class="form-group">
+          <label for="masterSheetInput">Link Google Sheets (Edit URL / Publish CSV / Sheet ID)</label>
+          <input type="text" id="masterSheetInput" placeholder="Tempel link https://docs.google.com/spreadsheets/d/... atau ID 2PACX-..." />
+          <div class="form-hint">Mendukung semua format link Google Sheets: link <strong>Publish to web (CSV)</strong>, link browser <code>.../spreadsheets/d/ID/edit</code>, atau ID langsung.</div>
+        </div>
+      </div>
+
+      <div id="ptosrMasterFields" style="display:none;">
+        <div class="form-group">
+          <label for="masterPtosrUrlInput">URL PTOS-R ScheduleBoard / Endpoint GetData</label>
+          <input type="text" id="masterPtosrUrlInput" value="https://ptosr.pelindo.co.id/ScheduleBoard" placeholder="https://ptosr.pelindo.co.id/ScheduleBoard" />
+          <div class="form-hint">Otomatis mengarah ke <code>/ScheduleBoard/GetData</code> &amp; <code>/ScheduleBoard/GetTerminal</code>.</div>
+        </div>
+        <div class="form-group">
+          <label for="masterTerminalSelect">Pilih Cabang / Terminal (Otomatis dari GetTerminal)</label>
+          <div style="display:flex;gap:0.45rem;">
+            <select id="masterTerminalSelect" style="flex:1;">
+              <option value="">-- Klik Muat Terminal atau isi manual di bawah --</option>
+            </select>
+            <button type="button" class="btn-secondary" id="loadPtosrTerminalsBtn" style="white-space:nowrap;">Muat Terminal</button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;">
+          <div class="form-group">
+            <label for="masterKdCabangInput">Kode Cabang (`kd_cabang`)</label>
+            <input type="text" id="masterKdCabangInput" placeholder="Contoh: DMI" />
+          </div>
+          <div class="form-group">
+            <label for="masterKdTerminalInput">Kode Terminal (`kd_terminal`)</label>
+            <input type="text" id="masterKdTerminalInput" placeholder="Contoh: T01" />
+          </div>
+        </div>
+      </div>
+
+      <div id="masterDataFeedback" class="form-hint" style="margin-top:0.65rem;padding:0.5rem 0.7rem;border-radius:8px;background:var(--bg);border:1px solid var(--border);display:none;"></div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="resetMasterDataBtn">Reset Default</button>
+        <button type="button" class="btn-secondary" id="closeMasterDataModalBtn">Batal</button>
+        <button type="button" class="btn-primary" id="saveMasterDataBtn">Simpan &amp; Muat Data</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Atur Video Terjadwal Harian -->
   <div class="modal-backdrop" id="videoScheduleModal">
     <div class="modal-card" style="max-width: 500px;">
@@ -1157,46 +1237,45 @@
       </div>
       <div class="form-hint">Isi <strong>0</strong> pada Durasi Tayang agar video diputar <strong>penuh sampai selesai sesuai durasi asli videonya</strong> (untuk file MP4/WebM), atau masukkan angka detik tertentu (misalnya untuk link YouTube).</div>
       <div class="modal-actions" style="justify-content: space-between; margin-top: 0.75rem;">
-        <button type="button" class="btn-primary" id="addVideoScheduleBtn">+ Simpan Jadwal Harian</button>
         <button type="button" class="btn-secondary" id="closeVideoModalBtn">Tutup</button>
+        <button type="button" class="btn-primary" id="addVideoScheduleBtn">+ Simpan Jadwal Harian</button>
       </div>
       <div class="video-schedule-list" id="videoScheduleList"></div>
     </div>
   </div>
 
-  <!-- Modal Atur Video Iklan Terjadwal (Mendukung Unggah > 5 Video Sekaligus & Multi-Jam Per Hari) -->
+  <!-- Modal Atur Video Iklan -->
   <div class="modal-backdrop" id="adVideoScheduleModal">
-    <div class="modal-card" style="max-width: 540px;">
-      <h3>📺 Video Iklan Terjadwal (Banyak Jam / Hari &amp; Otomatis Tiap Hari)</h3>
+    <div class="modal-card" style="max-width: 520px;">
+      <h3>📺 Jadwal Video Iklan Harian</h3>
       <div class="form-group">
-        <label for="adVideoFilesInput">Pilih Banyak File Video Iklan Sekaligus (Bisa Lebih dari 5 File MP4/WebM)</label>
+        <label for="adVideoFilesInput">Pilih File Video Iklan Lokal (Bisa Banyak File Sekaligus)</label>
         <input type="file" id="adVideoFilesInput" accept="video/mp4,video/webm,video/*" multiple />
         <div class="form-hint" id="adSelectedFilesInfo">Belum ada file dipilih. Anda dapat memilih 5, 10, atau lebih file video sekaligus.</div>
       </div>
       <div class="form-group">
-        <label for="adVideoUrlsInput">Atau Tempel Daftar URL Video Iklan (1 URL per Baris - MP4 / YouTube)</label>
-        <textarea id="adVideoUrlsInput" rows="2" placeholder="https://contoh.com/iklan1.mp4&#10;https://youtu.be/kodevideo2"></textarea>
+        <label for="adVideoUrlsInput">Atau Tempel URL Video Iklan (1 Link per Baris)</label>
+        <textarea id="adVideoUrlsInput" rows="2" placeholder="https://contoh.com/iklan1.mp4&#10;https://youtu.be/..."></textarea>
       </div>
-      <div class="form-group">
-        <label for="adMultiTimesInput">Daftar Jam Tayang dalam 1 Hari (Pisahkan dengan koma - Otomatis Tiap Hari)</label>
-        <input type="text" id="adMultiTimesInput" value="08:00, 10:00, 12:00, 14:00, 16:00" placeholder="Contoh: 07:30, 09:00, 11:30, 14:00, 16:30" />
-        <div class="form-hint">Masukkan beberapa jam sekaligus dalam 1 hari (format <strong>JJ:MM</strong> dipisah koma). Pada setiap jam tersebut, semua video iklan akan diputar otomatis berurutan dan berulang setiap hari.</div>
-      </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem;">
         <div class="form-group">
-          <label for="adVideoIntervalInput">Jeda Antar Video (Menit, 0 = Berurutan)</label>
-          <input type="number" id="adVideoIntervalInput" min="0" max="720" value="0" placeholder="0 = Putar langsung berurutan" />
+          <label for="adMultiTimesInput">Jam Tayang (Pisah Koma)</label>
+          <input type="text" id="adMultiTimesInput" value="09:00, 13:00, 16:00" placeholder="09:00, 12:00" />
         </div>
         <div class="form-group">
-          <label for="adVideoDurationInput">Durasi / Video (Detik, 0 = Penuh)</label>
-          <input type="number" id="adVideoDurationInput" min="0" max="7200" value="0" placeholder="0 = Sesuai durasi video" />
+          <label for="adVideoIntervalInput">Jeda Antar Video (Menit)</label>
+          <input type="number" id="adVideoIntervalInput" min="0" max="120" value="0" />
+        </div>
+        <div class="form-group">
+          <label for="adVideoDurationInput">Durasi (Detik, 0=Penuh)</label>
+          <input type="number" id="adVideoDurationInput" min="0" max="3600" value="0" />
         </div>
       </div>
-      <div class="modal-actions" style="justify-content: space-between; margin-top: 0.75rem;">
-        <button type="button" class="btn-primary" id="addAdVideoBatchBtn">+ Simpan Jadwal Iklan Harian</button>
-        <div style="display: flex; gap: 0.45rem;">
-          <button type="button" class="btn-danger-xs" id="clearAllAdVideosBtn" style="padding: 0.48rem 0.75rem; font-size: 0.82rem;">Hapus Semua Iklan</button>
+      <div class="modal-actions" style="justify-content: space-between;">
+        <button type="button" class="btn-danger-xs" id="clearAllAdVideosBtn">🗑️ Hapus Semua Iklan</button>
+        <div style="display:flex;gap:0.5rem;">
           <button type="button" class="btn-secondary" id="closeAdVideoModalBtn">Tutup</button>
+          <button type="button" class="btn-primary" id="addAdVideoBatchBtn">+ Simpan Jadwal Iklan Harian</button>
         </div>
       </div>
       <div class="video-schedule-list" id="adVideoScheduleList"></div>
@@ -1254,21 +1333,110 @@
   </div>
 
   <footer>
-    MELAYANI SEPENUH HATI
+    SISTEM INFORMASI KEBERANGKATAN KAPAL • PELABUHAN DUMAI
   </footer>
 
   <script>
     (function () {
       function initDashboard() {
         try {
-          var SHEET_PUB_ID = "2PACX-1vSGvYpxgf_nsfNkpd2u_FDCDTENw6PkgeBbJZWZulGIdDjsiDhzKQJO76QcR_Hp4LvARZXgBjCL1-eK";
-          var PUBLISHED_CSV_URL = "https://docs.google.com/spreadsheets/d/e/" + SHEET_PUB_ID + "/pub?gid=0&single=true&output=csv";
-          var GVIZ_JSONP_BASE = "https://docs.google.com/spreadsheets/d/e/" + SHEET_PUB_ID + "/gviz/tq?gid=0";
+          var DEFAULT_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSGvYpxgf_nsfNkpd2u_FDCDTENw6PkgeBbJZWZulGIdDjsiDhzKQJO76QcR_Hp4LvARZXgBjCL1-eK/pub?gid=0&single=true&output=csv";
+          var DEFAULT_SHEET_PUB_ID = "2PACX-1vSGvYpxgf_nsfNkpd2u_FDCDTENw6PkgeBbJZWZulGIdDjsiDhzKQJO76QcR_Hp4LvARZXgBjCL1-eK";
+          var MASTER_DATA_STORAGE_KEY = "dumai_master_data_config_v2";
+
+          // Bersihkan konfigurasi lama v1 jika ada agar langsung memakai Google Sheets CSV baru sebagai default
+          try { localStorage.removeItem("dumai_master_data_config_v1"); } catch (e) {}
+
+          function loadMasterDataConfig() {
+            try {
+              var saved = JSON.parse(localStorage.getItem(MASTER_DATA_STORAGE_KEY) || "null");
+              if (saved && typeof saved === "object" && (saved.sheetValue || saved.type === "ptosr")) {
+                return saved;
+              }
+            } catch (e) {}
+            return {
+              type: "gsheet",
+              sheetValue: DEFAULT_SHEET_CSV_URL,
+              ptosrUrl: "https://ptosr.pelindo.co.id/ScheduleBoard",
+              kdCabang: "",
+              kdTerminal: ""
+            };
+          }
+
+          function buildSheetEndpoints(rawInput) {
+            var val = String(rawInput || "").trim() || DEFAULT_SHEET_CSV_URL;
+            var gidMatch = val.match(/[?&#]gid=(\d+)/);
+            var gid = gidMatch ? gidMatch[1] : "0";
+
+            var pubMatch = val.match(/\/d\/e\/([^\/?#]+)/);
+            if (pubMatch && pubMatch[1]) {
+              var pubId = pubMatch[1];
+              return {
+                csvUrl: "https://docs.google.com/spreadsheets/d/e/" + pubId + "/pub?gid=" + gid + "&single=true&output=csv",
+                gvizBase: "https://docs.google.com/spreadsheets/d/e/" + pubId + "/gviz/tq?gid=" + gid
+              };
+            }
+
+            var stdMatch = val.match(/\/spreadsheets\/d\/([^\/?#]+)/);
+            if (stdMatch && stdMatch[1] && stdMatch[1] !== "e") {
+              var sheetId = stdMatch[1];
+              return {
+                csvUrl: "https://docs.google.com/spreadsheets/d/" + sheetId + "/export?format=csv&gid=" + gid,
+                gvizBase: "https://docs.google.com/spreadsheets/d/" + sheetId + "/gviz/tq?gid=" + gid
+              };
+            }
+
+            if (/^https?:\/\//i.test(val)) {
+              var csvUrl = val;
+              if (csvUrl.indexOf("output=csv") === -1 && csvUrl.indexOf("format=csv") === -1 && csvUrl.indexOf("/pub") !== -1) {
+                csvUrl += (csvUrl.indexOf("?") === -1 ? "?" : "&") + "output=csv";
+              }
+              return {
+                csvUrl: csvUrl,
+                gvizBase: val.replace(/\/pub.*$/, "/gviz/tq?gid=" + gid)
+              };
+            }
+
+            if (val.indexOf("2PACX-") === 0) {
+              return {
+                csvUrl: "https://docs.google.com/spreadsheets/d/e/" + val + "/pub?gid=" + gid + "&single=true&output=csv",
+                gvizBase: "https://docs.google.com/spreadsheets/d/e/" + val + "/gviz/tq?gid=" + gid
+              };
+            }
+
+            return {
+              csvUrl: "https://docs.google.com/spreadsheets/d/" + val + "/export?format=csv&gid=" + gid,
+              gvizBase: "https://docs.google.com/spreadsheets/d/" + val + "/gviz/tq?gid=" + gid
+            };
+          }
 
           var DEFAULT_RUNNING_TEXT = "SELAMAT DATANG DI TERMINAL PENUMPANG PELABUHAN DUMAI • HARAP TIBA 60 MENIT SEBELUM JADWAL KEBERANGKATAN • SIAPKAN TIKET DAN KARTU IDENTITAS SEBELUM MASUK KE GATE";
           var RUNNING_TEXT_STORAGE_KEY = "dumai_custom_running_text";
           var LOGO_LEFT_KEY = "dumai_header_logo_left";
           var LOGO_RIGHT_KEY = "dumai_header_logo_right";
+          var DEFAULT_LEFT_LOGO_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(
+            "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 380 120'>" +
+            "<g transform='translate(24,20)'>" +
+            "<circle cx='40' cy='40' r='34' fill='none' stroke='#ffffff' stroke-width='6'/>" +
+            "<path d='M24 22 H44 C56 22, 62 30, 62 40 C62 50, 56 58, 44 58 H24 Z' fill='none' stroke='#ef4444' stroke-width='6'/>" +
+            "<circle cx='40' cy='40' r='8' fill='#ffffff'/>" +
+            "</g>" +
+            "<text x='112' y='64' font-family='Roboto,Segoe UI,Arial,sans-serif' font-weight='900' font-size='36' letter-spacing='1.5' fill='#ffffff'>Danantara</text>" +
+            "<text x='114' y='88' font-family='Roboto,Segoe UI,Arial,sans-serif' font-weight='700' font-size='15' letter-spacing='4' fill='#cbd5e1'>INDONESIA</text>" +
+            "</svg>"
+          );
+          var DEFAULT_RIGHT_LOGO_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(
+            "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 120'>" +
+            "<defs><linearGradient id='pelGrad' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#ffffff'/><stop offset='100%' stop-color='#bae6fd'/></linearGradient></defs>" +
+            "<g fill='none' stroke='#38bdf8' stroke-width='6' stroke-linecap='round'>" +
+            "<path d='M28 74 C52 54, 82 54, 106 74'/>" +
+            "<path d='M22 88 C52 66, 82 66, 112 88' stroke='#ffffff'/>" +
+            "</g>" +
+            "<polygon points='67,22 82,52 52,52' fill='#38bdf8'/>" +
+            "<text x='126' y='68' font-family='Roboto,Segoe UI,Arial,sans-serif' font-weight='900' font-size='44' letter-spacing='2' fill='url(#pelGrad)'>PELINDO</text>" +
+            "<text x='128' y='92' font-family='Roboto,Segoe UI,Arial,sans-serif' font-weight='700' font-size='14' letter-spacing='2.5' fill='#e0f2fe'>REGIONAL 1 DUMAI</text>" +
+            "</svg>"
+          );
           var THEME_STORAGE_KEY = "dumai_theme_dark_mode";
           var VIDEO_SCHEDULE_KEY = "dumai_daily_video_schedules_v1";
           var ROWS_PER_SLIDE = 5;
@@ -1283,9 +1451,7 @@
             activeVideoScheduleId: null,
             activeVideoTimer: null,
             playedTodayKeys: {},
-            videoQueue: [],
-            initialHtmlFingerprint: null,
-            isReloadingUpdate: false
+            videoQueue: []
           };
 
           var thead = document.getElementById("scheduleTableHead");
@@ -1303,7 +1469,6 @@
           var manualRefreshBtn = document.getElementById("manualRefreshBtn");
           var liveClock = document.getElementById("liveClock");
           var inlineTickerText = document.getElementById("inlineTickerText");
-          var autoUpdateToast = document.getElementById("autoUpdateToast");
 
           function escapeHtml(str) {
             return String(str == null ? "" : str)
@@ -1339,7 +1504,6 @@
           }
 
           function updateLiveClock() {
-            if (!liveClock) return;
             var now = new Date();
             var dateStr = now.toLocaleDateString("id-ID", {
               timeZone: "Asia/Jakarta",
@@ -1354,8 +1518,8 @@
               minute: "2-digit",
               second: "2-digit",
               hour12: false
-            });
-            liveClock.textContent = dateStr + " • " + timeStr + " WIB";
+            }).replace(/\./g, ":");
+            if (liveClock) liveClock.textContent = dateStr + " • " + timeStr + " WIB";
           }
           updateLiveClock();
           setInterval(updateLiveClock, 1000);
@@ -1393,6 +1557,37 @@
             );
           }
 
+          function syncActiveVideoLayoutWithViewport() {
+            if (!scheduledVideoPanel || !scheduledVideoMount) return;
+            var vw = Math.max(window.innerWidth || 0, document.documentElement.clientWidth || 0, screen.width || 0);
+            var vh = Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 0, screen.height || 0);
+
+            scheduledVideoMount.style.width = vw ? (vw + "px") : "100vw";
+            scheduledVideoMount.style.height = vh ? (vh + "px") : "100dvh";
+
+            var vids = scheduledVideoMount.querySelectorAll("video");
+            vids.forEach(function (vid) {
+              vid.style.position = "fixed";
+              vid.style.inset = "0";
+              vid.style.width = "100vw";
+              vid.style.height = "100dvh";
+              vid.style.maxWidth = "none";
+              vid.style.maxHeight = "none";
+              vid.style.objectFit = "fill";
+              enableAudioOnElement(vid);
+            });
+
+            var iframes = scheduledVideoMount.querySelectorAll("iframe");
+            iframes.forEach(function (ifr) {
+              ifr.style.position = "fixed";
+              ifr.style.inset = "0";
+              ifr.style.width = "100vw";
+              ifr.style.height = "100dvh";
+              ifr.style.maxWidth = "none";
+              ifr.style.maxHeight = "none";
+            });
+          }
+
           function applyAdaptiveFullscreenScale() {
             syncActiveVideoLayoutWithViewport();
             if (!isFullscreenActive()) {
@@ -1401,51 +1596,18 @@
             }
             var vw = window.innerWidth || document.documentElement.clientWidth || 1920;
             var vh = window.innerHeight || document.documentElement.clientHeight || 1080;
-            // Hitung faktor proporsi otomatis berdasar rasio layar TV (HD 720p, FHD 1080p, 4K, 32" hingga 100"+)
             var widthRatio = vw / 1920;
             var heightRatio = vh / 1080;
             var aspectFactor = Math.min(widthRatio, heightRatio) / Math.max(widthRatio, 0.5);
             var scale = 1;
             if (vw / vh < 1.35) {
-              // TV layar kotak (4:3) atau vertikal (portrait signage)
               scale = Math.max(0.78, Math.min(1.15, (vh / vw) * 0.72));
             } else if (vw / vh > 2.1) {
-              // TV ultra-wide (21:9)
               scale = Math.max(0.82, Math.min(1.12, (vh / 1080) / (vw / 1920) * 1.15));
             } else {
-              // TV standar 16:9 semua ukuran inchi (32", 43", 50", 55", 65", 75", 85", 100"+)
               scale = Math.max(0.88, Math.min(1.18, aspectFactor));
             }
             document.body.style.setProperty("--tv-scale", scale.toFixed(3));
-          }
-
-          function syncActiveVideoLayoutWithViewport() {
-            if (!scheduledVideoPanel || !scheduledVideoMount) return;
-            var isFull = isFullscreenActive();
-            var panelRect = scheduledVideoPanel.getBoundingClientRect();
-            var targetW = Math.max(240, Math.round(panelRect.width || (isFull ? window.innerWidth : scheduledVideoPanel.clientWidth || 800)));
-            var targetH = Math.max(160, Math.round(panelRect.height || (isFull ? window.innerHeight : scheduledVideoPanel.clientHeight || 450)));
-
-            scheduledVideoMount.style.width = "100%";
-            scheduledVideoMount.style.height = "100%";
-
-            var vids = scheduledVideoMount.querySelectorAll("video");
-            vids.forEach(function (vid) {
-              vid.style.width = "100%";
-              vid.style.height = "100%";
-              vid.style.maxWidth = targetW + "px";
-              vid.style.maxHeight = targetH + "px";
-              vid.style.objectFit = "contain";
-              enableAudioOnElement(vid);
-            });
-
-            var iframes = scheduledVideoMount.querySelectorAll("iframe");
-            iframes.forEach(function (ifr) {
-              ifr.style.width = "100%";
-              ifr.style.height = "100%";
-              ifr.style.maxWidth = targetW + "px";
-              ifr.style.maxHeight = targetH + "px";
-            });
           }
 
           function updateFullscreenButtonLabel() {
@@ -1458,6 +1620,7 @@
             setTimeout(syncActiveVideoLayoutWithViewport, 60);
             setTimeout(syncActiveVideoLayoutWithViewport, 220);
           }
+
           function enterFullscreenMode() {
             var docEl = document.documentElement;
             if (docEl.requestFullscreen) {
@@ -1472,6 +1635,7 @@
               updateFullscreenButtonLabel();
             }
           }
+
           if (fullscreenToggleBtn) {
             fullscreenToggleBtn.addEventListener("click", function () {
               if (!isFullscreenActive()) {
@@ -1493,16 +1657,6 @@
           window.addEventListener("orientationchange", function () {
             setTimeout(applyAdaptiveFullscreenScale, 150);
           });
-
-          // Pulihkan status Layar Penuh secara otomatis setelah auto-update reload
-          if (sessionStorage.getItem("dumai_restore_fullscreen_after_update") === "1") {
-            sessionStorage.removeItem("dumai_restore_fullscreen_after_update");
-            setTimeout(function () {
-              if (!isFullscreenActive()) {
-                enterFullscreenMode();
-              }
-            }, 350);
-          }
 
           /* =========================
              3. RUNNING TEXT INFORMASI
@@ -1577,13 +1731,13 @@
           var headerLogoRight = document.getElementById("headerLogoRight");
 
           function renderHeaderLogos() {
-            var leftSrc = localStorage.getItem(LOGO_LEFT_KEY) || "";
-            var rightSrc = localStorage.getItem(LOGO_RIGHT_KEY) || "";
+            var leftSrc = localStorage.getItem(LOGO_LEFT_KEY) || DEFAULT_LEFT_LOGO_SVG;
+            var rightSrc = localStorage.getItem(LOGO_RIGHT_KEY) || DEFAULT_RIGHT_LOGO_SVG;
             if (headerLogoLeft) {
-              headerLogoLeft.innerHTML = leftSrc ? "<img src='" + escapeHtml(leftSrc) + "' alt='Logo Kiri' />" : "";
+              headerLogoLeft.innerHTML = "<img src='" + escapeHtml(leftSrc) + "' alt='Logo Kiri' />";
             }
             if (headerLogoRight) {
-              headerLogoRight.innerHTML = rightSrc ? "<img src='" + escapeHtml(rightSrc) + "' alt='Logo Kanan' />" : "";
+              headerLogoRight.innerHTML = "<img src='" + escapeHtml(rightSrc) + "' alt='Logo Kanan' />";
             }
           }
           renderHeaderLogos();
@@ -1691,7 +1845,7 @@
           }
 
           /* =========================
-             5. VIDEO HARIAN & VIDEO IKLAN (>5 FILE)
+             5. VIDEO HARIAN & VIDEO IKLAN
              ========================= */
           var VIDEO_DB_NAME = "DumaiPortVideoDB";
           var VIDEO_STORE_NAME = "videos";
@@ -1827,7 +1981,6 @@
             return "";
           }
 
-          var userSoundUnlocked = false;
           function enableAudioOnElement(vid) {
             if (!vid) return;
             try {
@@ -1869,7 +2022,6 @@
           }
 
           function unlockAudioAcrossPage() {
-            userSoundUnlocked = true;
             forceAllDisplayedVideoSoundOn();
             if (scheduledVideoUnmuteBtn) {
               scheduledVideoUnmuteBtn.classList.remove("visible");
@@ -2043,7 +2195,7 @@
             });
           }
 
-          async function playScheduledVideoItem(item, triggeredHm) {
+          async function playScheduledVideoItem(item) {
             if (!item || !scheduledVideoPanel || !scheduledVideoMount) return;
             cleanupCurrentVideoElement();
             state.activeVideoScheduleId = item.id;
@@ -2063,6 +2215,7 @@
                 forceAllDisplayedVideoSoundOn();
               };
               scheduledVideoMount.appendChild(iframe);
+              syncActiveVideoLayoutWithViewport();
               setTimeout(forceAllDisplayedVideoSoundOn, 600);
               setTimeout(forceAllDisplayedVideoSoundOn, 1500);
               var ytDur = durationSec > 0 ? durationSec : 60;
@@ -2123,7 +2276,6 @@
             scheduledVideoMount.appendChild(vid);
             syncActiveVideoLayoutWithViewport();
 
-            // Pastikan suara otomatis hidup begitu semua video tampil
             enableAudioOnElement(vid);
             try {
               var AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -2140,8 +2292,6 @@
             }).catch(function () {
               enableAudioOnElement(vid);
               vid.play().catch(function () {
-                // Jika browser TV memblokir autoplay bersuara sebelum ada interaksi pertama,
-                // tetap putar video dan tampilkan tombol suara serta buka suara otomatis saat layar disentuh/diklik
                 vid.muted = true;
                 if (scheduledVideoUnmuteBtn) scheduledVideoUnmuteBtn.classList.add("visible");
                 vid.play().catch(function () {
@@ -2174,7 +2324,7 @@
             if (dueItems.length > 0) {
               var firstItem = dueItems.shift();
               state.videoQueue = (state.videoQueue || []).concat(dueItems);
-              playScheduledVideoItem(firstItem, nowParts.hm);
+              playScheduledVideoItem(firstItem);
             }
           }
           setInterval(checkVideoScheduleTrigger, 1000);
@@ -2347,7 +2497,7 @@
           }
 
           /* =========================
-             6. SINKRONISASI GOOGLE SHEETS & AUTO-SLIDE
+             6. SINKRONISASI DATA MASTER & AUTO-SLIDE
              ========================= */
           function parseCsvText(csvText) {
             var rows = [];
@@ -2441,125 +2591,260 @@
                 cleanup();
                 reject(new Error("JSONP script error"));
               };
-              script.src = GVIZ_JSONP_BASE + "&tqx=responseHandler:" + cbName + "&_=" + Date.now();
+              var cfg = loadMasterDataConfig();
+              var endpoints = buildSheetEndpoints(cfg.sheetValue);
+              script.src = endpoints.gvizBase + "&tqx=responseHandler:" + cbName + "&_=" + Date.now();
               document.head.appendChild(script);
             });
           }
 
-          function getStatusBadgeClass(statusRaw) {
-            var s = String(statusRaw || "").toLowerCase();
-            if (!s) return "status-neutral";
-            if (s.indexOf("berangkat") !== -1 || s.indexOf("selesai") !== -1 || s.indexOf("tiba") !== -1 || s.indexOf("sandar") !== -1) {
-              return "status-ok";
+          var masterDataModal = document.getElementById("masterDataModal");
+          var openMasterDataModalBtn = document.getElementById("openMasterDataModalBtn");
+          var closeMasterDataModalBtn = document.getElementById("closeMasterDataModalBtn");
+          var saveMasterDataBtn = document.getElementById("saveMasterDataBtn");
+          var resetMasterDataBtn = document.getElementById("resetMasterDataBtn");
+          var masterSourceType = document.getElementById("masterSourceType");
+          var gsheetMasterFields = document.getElementById("gsheetMasterFields");
+          var ptosrMasterFields = document.getElementById("ptosrMasterFields");
+          var masterSheetInput = document.getElementById("masterSheetInput");
+          var masterPtosrUrlInput = document.getElementById("masterPtosrUrlInput");
+          var masterTerminalSelect = document.getElementById("masterTerminalSelect");
+          var loadPtosrTerminalsBtn = document.getElementById("loadPtosrTerminalsBtn");
+          var masterKdCabangInput = document.getElementById("masterKdCabangInput");
+          var masterKdTerminalInput = document.getElementById("masterKdTerminalInput");
+          var masterDataFeedback = document.getElementById("masterDataFeedback");
+
+          function normalizePtosrEndpoints(rawUrl) {
+            var base = String(rawUrl || "").trim() || "https://ptosr.pelindo.co.id/ScheduleBoard";
+            base = base.replace(/\/+$/, "");
+            if (/\/GetData$/i.test(base)) {
+              return {
+                getDataUrl: base,
+                getTerminalUrl: base.replace(/\/GetData$/i, "/GetTerminal")
+              };
             }
-            if (s.indexOf("boarding") !== -1 || s.indexOf("embarkasi") !== -1 || s.indexOf("debarkasi") !== -1 || s.indexOf("proses") !== -1) {
-              return "status-info";
+            if (/\/GetTerminal$/i.test(base)) {
+              return {
+                getDataUrl: base.replace(/\/GetTerminal$/i, "/GetData"),
+                getTerminalUrl: base
+              };
             }
-            if (s.indexOf("tunda") !== -1 || s.indexOf("delay") !== -1 || s.indexOf("batal") !== -1 || s.indexOf("tutup") !== -1) {
-              return "status-warn";
+            if (/\/ScheduleBoard$/i.test(base)) {
+              return {
+                getDataUrl: base + "/GetData",
+                getTerminalUrl: base + "/GetTerminal"
+              };
             }
-            if (s.indexOf("persiapan") !== -1 || s.indexOf("menunggu") !== -1 || s.indexOf("open") !== -1 || s.indexOf("buka") !== -1) {
-              return "status-prep";
-            }
-            return "status-neutral";
+            return {
+              getDataUrl: base + "/ScheduleBoard/GetData",
+              getTerminalUrl: base + "/ScheduleBoard/GetTerminal"
+            };
           }
 
-          function renderTableAndStats(animateSlide) {
-            if (!thead || !tbody) return;
-            var headers = state.headers;
-            thead.innerHTML =
-              "<tr>" +
-              headers.map(function (h) {
-                return "<th>" + escapeHtml(h) + "</th>";
-              }).join("") +
-              "</tr>";
-
-            var rows = state.rows;
-            if (statTableCount) statTableCount.textContent = String(rows.length);
-
-            var activeCount = rows.filter(function (r) {
-              var st = String(r[r.length - 1] || "").toLowerCase();
-              return st && st.indexOf("batal") === -1 && st.indexOf("selesai") === -1 && st.indexOf("berangkat") === -1;
-            }).length;
-            if (statActiveCount) statActiveCount.textContent = String(activeCount);
-
-            if (!rows.length) {
-              tbody.innerHTML = "";
-              if (emptyMsg) emptyMsg.style.display = "block";
-              if (slidePageBadge) slidePageBadge.classList.remove("visible");
-              return;
-            }
-
-            if (emptyMsg) emptyMsg.style.display = "none";
-            var totalPages = Math.max(1, Math.ceil(rows.length / ROWS_PER_SLIDE));
-            if (state.currentSlide >= totalPages) state.currentSlide = 0;
-
-            var startIdx = state.currentSlide * ROWS_PER_SLIDE;
-            var visibleRows = rows.slice(startIdx, startIdx + ROWS_PER_SLIDE);
-
-            if (animateSlide) {
-              tbody.classList.remove("slide-animate");
-              void tbody.offsetWidth;
-              tbody.classList.add("slide-animate");
-            }
-
-            tbody.innerHTML = visibleRows.map(function (r) {
-              return (
-                "<tr>" +
-                headers.map(function (_, colIdx) {
-                  var val = r[colIdx] != null ? r[colIdx] : "-";
-                  if (colIdx === 0) {
-                    return "<td><span class='ship-name'>" + escapeHtml(val || "-") + "</span></td>";
-                  }
-                  if (colIdx === 4) {
-                    return "<td><span class='gate-pill'>" + escapeHtml(val || "-") + "</span></td>";
-                  }
-                  if (colIdx === headers.length - 1) {
-                    var cls = getStatusBadgeClass(val);
-                    return "<td><span class='status-badge " + cls + "'>" + escapeHtml(val || "-") + "</span></td>";
-                  }
-                  return "<td>" + escapeHtml(val || "-") + "</td>";
-                }).join("") +
-                "</tr>"
-              );
-            }).join("");
-
-            if (slidePageBadge) {
-              if (totalPages > 1) {
-                slidePageBadge.textContent = "Halaman " + (state.currentSlide + 1) + " / " + totalPages;
-                slidePageBadge.classList.add("visible");
-              } else {
-                slidePageBadge.classList.remove("visible");
+          async function fetchJsonWithCorsFallback(targetUrl) {
+            try {
+              var directRes = await fetch(targetUrl, { cache: "no-store" });
+              if (directRes.ok) {
+                var txt = await directRes.text();
+                return JSON.parse(txt);
               }
+            } catch (e) {}
+
+            var proxyUrl = "https://api.allorigins.win/raw?url=" + encodeURIComponent(targetUrl);
+            var proxyRes = await fetch(proxyUrl, { cache: "no-store" });
+            if (!proxyRes.ok) {
+              throw new Error("HTTP " + proxyRes.status + " (Server PTOS-R tidak merespons)");
             }
+            var proxyTxt = await proxyRes.text();
+            return JSON.parse(proxyTxt);
           }
 
-          function advanceTableSlide() {
-            if (state.activeVideoScheduleId) return;
-            var totalPages = Math.ceil(state.rows.length / ROWS_PER_SLIDE);
-            if (totalPages <= 1) return;
-            state.currentSlide = (state.currentSlide + 1) % totalPages;
-            renderTableAndStats(true);
+          function showMasterFeedback(msg, isError) {
+            if (!masterDataFeedback) return;
+            masterDataFeedback.style.display = "block";
+            masterDataFeedback.style.color = isError ? "#f87171" : "#4ade80";
+            masterDataFeedback.style.borderColor = isError ? "rgba(248,113,113,0.45)" : "rgba(74,222,128,0.45)";
+            masterDataFeedback.textContent = msg;
           }
-          setInterval(advanceTableSlide, SLIDE_INTERVAL_MS);
+
+          function toggleMasterSourceFields() {
+            var isPtosr = masterSourceType && masterSourceType.value === "ptosr";
+            if (gsheetMasterFields) gsheetMasterFields.style.display = isPtosr ? "none" : "block";
+            if (ptosrMasterFields) ptosrMasterFields.style.display = isPtosr ? "block" : "none";
+          }
+          if (masterSourceType) {
+            masterSourceType.addEventListener("change", toggleMasterSourceFields);
+          }
+
+          if (loadPtosrTerminalsBtn) {
+            loadPtosrTerminalsBtn.addEventListener("click", async function () {
+              var ep = normalizePtosrEndpoints(masterPtosrUrlInput && masterPtosrUrlInput.value);
+              loadPtosrTerminalsBtn.disabled = true;
+              loadPtosrTerminalsBtn.textContent = "Memuat...";
+              showMasterFeedback("⏳ Mengambil daftar terminal dari " + ep.getTerminalUrl + "...", false);
+              try {
+                var list = await fetchJsonWithCorsFallback(ep.getTerminalUrl + "?_=" + Date.now());
+                if (Array.isArray(list) && masterTerminalSelect) {
+                  masterTerminalSelect.innerHTML = "<option value=''>-- Pilih Cabang / Terminal (" + list.length + ") --</option>" +
+                    list.map(function (t) {
+                      var val = encodeURIComponent(JSON.stringify({
+                        kd_cabang: t.KD_CABANG || "",
+                        kd_terminal: t.KD_TERMINAL || "",
+                        nm_terminal: t.NM_TERMINAL || t.NM_CABANG || ""
+                      }));
+                      var label = (t.NM_CABANG || t.KD_CABANG || "") + " - " + (t.NM_TERMINAL || t.KD_TERMINAL || "");
+                      return "<option value='" + val + "'>" + escapeHtml(label) + "</option>";
+                    }).join("");
+                  showMasterFeedback("✅ Berhasil memuat " + list.length + " daftar terminal PTOS-R.", false);
+                } else {
+                  showMasterFeedback("⚠️ Daftar terminal kosong atau format tidak sesuai.", true);
+                }
+              } catch (err) {
+                showMasterFeedback("⚠️ Gagal memuat daftar terminal: " + ((err && err.message) || "Akses lintas-domain diblokir. Silakan isi Kode Cabang & Terminal manual lalu klik Simpan."), true);
+              } finally {
+                loadPtosrTerminalsBtn.disabled = false;
+                loadPtosrTerminalsBtn.textContent = "Muat Terminal";
+              }
+            });
+          }
+
+          if (masterTerminalSelect) {
+            masterTerminalSelect.addEventListener("change", function () {
+              if (!masterTerminalSelect.value) return;
+              try {
+                var parsed = JSON.parse(decodeURIComponent(masterTerminalSelect.value));
+                if (masterKdCabangInput) masterKdCabangInput.value = parsed.kd_cabang || "";
+                if (masterKdTerminalInput) masterKdTerminalInput.value = parsed.kd_terminal || "";
+              } catch (e) {}
+            });
+          }
+
+          if (openMasterDataModalBtn && masterDataModal) {
+            openMasterDataModalBtn.addEventListener("click", function () {
+              var cfg = loadMasterDataConfig();
+              if (masterSourceType) masterSourceType.value = cfg.type || "gsheet";
+              if (masterSheetInput) masterSheetInput.value = cfg.sheetValue || DEFAULT_SHEET_CSV_URL;
+              if (masterPtosrUrlInput) masterPtosrUrlInput.value = cfg.ptosrUrl || "https://ptosr.pelindo.co.id/ScheduleBoard";
+              if (masterKdCabangInput) masterKdCabangInput.value = cfg.kdCabang || "";
+              if (masterKdTerminalInput) masterKdTerminalInput.value = cfg.kdTerminal || "";
+              if (masterDataFeedback) masterDataFeedback.style.display = "none";
+              toggleMasterSourceFields();
+              masterDataModal.classList.add("open");
+            });
+          }
+          if (closeMasterDataModalBtn && masterDataModal) {
+            closeMasterDataModalBtn.addEventListener("click", function () {
+              masterDataModal.classList.remove("open");
+            });
+          }
+          if (saveMasterDataBtn && masterDataModal) {
+            saveMasterDataBtn.addEventListener("click", async function () {
+              var nextCfg = {
+                type: (masterSourceType && masterSourceType.value) || "gsheet",
+                sheetValue: (masterSheetInput && masterSheetInput.value || "").trim() || DEFAULT_SHEET_CSV_URL,
+                ptosrUrl: (masterPtosrUrlInput && masterPtosrUrlInput.value || "").trim() || "https://ptosr.pelindo.co.id/ScheduleBoard",
+                kdCabang: (masterKdCabangInput && masterKdCabangInput.value || "").trim(),
+                kdTerminal: (masterKdTerminalInput && masterKdTerminalInput.value || "").trim()
+              };
+              localStorage.setItem(MASTER_DATA_STORAGE_KEY, JSON.stringify(nextCfg));
+              state.lastSignature = "";
+              state.currentSlide = 0;
+              saveMasterDataBtn.disabled = true;
+              saveMasterDataBtn.textContent = "Menyimpan...";
+              showMasterFeedback("⏳ Pengaturan tersimpan. Menghubungkan ke sumber data master...", false);
+
+              var result = await syncScheduleData(true);
+              saveMasterDataBtn.disabled = false;
+              saveMasterDataBtn.textContent = "Simpan & Muat Data";
+
+              if (result && result.ok) {
+                showMasterFeedback("✅ Tersimpan! Berhasil memuat " + result.count + " baris jadwal.", false);
+                setTimeout(function () {
+                  masterDataModal.classList.remove("open");
+                }, 750);
+              } else {
+                showMasterFeedback("⚠️ Pengaturan sudah TERSIMPAN, namun koneksi langsung belum mengambil data: " + ((result && result.error) || "Pastikan Kode Cabang/Terminal terisi atau server mengizinkan akses."), true);
+                setTimeout(function () {
+                  masterDataModal.classList.remove("open");
+                }, 1800);
+              }
+            });
+          }
+          if (resetMasterDataBtn) {
+            resetMasterDataBtn.addEventListener("click", async function () {
+              localStorage.removeItem(MASTER_DATA_STORAGE_KEY);
+              if (masterSourceType) masterSourceType.value = "gsheet";
+              if (masterSheetInput) masterSheetInput.value = DEFAULT_SHEET_CSV_URL;
+              toggleMasterSourceFields();
+              state.lastSignature = "";
+              state.currentSlide = 0;
+              showMasterFeedback("⏳ Mengembalikan ke data master default...", false);
+              var res = await syncScheduleData(true);
+              if (res && res.ok) {
+                showMasterFeedback("✅ Kembali ke data master default (" + res.count + " baris).", false);
+              }
+            });
+          }
 
           async function syncScheduleData(isManual) {
-            if (state.isFetching) return;
+            if (state.isFetching) return { ok: false, error: "Sedang memuat data..." };
             state.isFetching = true;
             if (manualRefreshBtn && isManual) manualRefreshBtn.disabled = true;
 
             try {
+              var cfg = loadMasterDataConfig();
               var matrix = null;
-              try {
-                var res = await fetch(PUBLISHED_CSV_URL + "&_t=" + Date.now(), { cache: "no-store" });
-                if (res.ok) {
-                  var csvTxt = await res.text();
-                  matrix = parseCsvText(csvTxt);
-                }
-              } catch (e) {}
+              var lastErr = "";
 
-              if (!matrix || !matrix.length) {
-                matrix = await fetchViaGvizJsonp();
+              if (cfg.type === "ptosr") {
+                var ep = normalizePtosrEndpoints(cfg.ptosrUrl || "https://ptosr.pelindo.co.id/ScheduleBoard");
+                var sep = ep.getDataUrl.indexOf("?") === -1 ? "?" : "&";
+                var fullApi = ep.getDataUrl + sep + "kd_cabang=" + encodeURIComponent(cfg.kdCabang || "") + "&kd_terminal=" + encodeURIComponent(cfg.kdTerminal || "") + "&_t=" + Date.now();
+                var jsonList = await fetchJsonWithCorsFallback(fullApi);
+                if (!Array.isArray(jsonList)) {
+                  throw new Error("Respons API PTOS-R bukan array JSON");
+                }
+                jsonList.sort(function (a, b) {
+                  return new Date(a.ETD || 0) - new Date(b.ETD || 0);
+                });
+                matrix = [
+                  ["Nama Kapal", "Destinasi", "EST. Datang", "EST. Berangkat", "Gate / Line", "Status Keberangkatan"]
+                ].concat(jsonList.map(function (e) {
+                  return [
+                    e.NAMA_KAPAL || "-",
+                    e.NM_PORT_NEXT || "-",
+                    e.ETA || "-",
+                    e.ETD || "-",
+                    e.NO_GATE || "-",
+                    e.VESOPS_STATUS || "-"
+                  ];
+                }));
+              } else {
+                var endpoints = buildSheetEndpoints(cfg.sheetValue);
+                try {
+                  var csvSep = endpoints.csvUrl.indexOf("?") === -1 ? "?" : "&";
+                  var res = await fetch(endpoints.csvUrl + csvSep + "_t=" + Date.now(), { cache: "no-store" });
+                  if (res.ok) {
+                    var csvTxt = await res.text();
+                    if (csvTxt && csvTxt.trim().charAt(0) !== "<") {
+                      matrix = parseCsvText(csvTxt);
+                    } else {
+                      lastErr = "Google Sheet mengembalikan halaman HTML (belum dipublikasikan publik)";
+                    }
+                  } else {
+                    lastErr = "HTTP " + res.status + " saat mengambil CSV Google Sheets";
+                  }
+                } catch (e) {
+                  lastErr = e && e.message ? e.message : "Gagal fetch CSV";
+                }
+
+                if (!matrix || !matrix.length) {
+                  try {
+                    matrix = await fetchViaGvizJsonp();
+                  } catch (gvizErr) {
+                    lastErr = (gvizErr && gvizErr.message) || lastErr;
+                  }
+                }
               }
 
               if (matrix && matrix.length > 0) {
@@ -2574,18 +2859,156 @@
                 });
 
                 var sig = JSON.stringify({ h: state.headers, r: dataRows });
-                if (sig !== state.lastSignature) {
+                if (sig !== state.lastSignature || isManual) {
                   state.lastSignature = sig;
                   state.rows = dataRows;
                   renderTableAndStats(false);
                 }
+                return { ok: true, count: dataRows.length };
+              } else {
+                state.rows = [];
+                renderTableAndStats(false);
+                if (emptyMsg) {
+                  emptyMsg.textContent = "Gagal memuat Data Master: " + (lastErr || "Data kosong atau akses Google Sheets belum dibuka untuk publik.");
+                }
+                return { ok: false, error: lastErr || "Data kosong atau akses Google Sheets belum dibuka untuk publik." };
               }
             } catch (err) {
-              console.warn("Gagal memuat Sheet:", err);
+              var msg = (err && err.message) || "Kesalahan koneksi Data Master";
+              console.warn("Gagal memuat Data Master:", err);
+              if (emptyMsg) {
+                emptyMsg.style.display = "block";
+                emptyMsg.textContent = "Gagal memuat Data Master: " + msg;
+              }
+              return { ok: false, error: msg };
             } finally {
               state.isFetching = false;
               if (manualRefreshBtn) manualRefreshBtn.disabled = false;
             }
+          }
+
+          function getStatusBadgeClass(statusRaw) {
+            var st = String(statusRaw || "").trim().toUpperCase();
+            if (!st) return "status-neutral";
+            if (["DELAYED", "TERTUNDA", "BATAL", "CANCELLED", "CLOSE", "CLOSED", "TUTUP"].indexOf(st) !== -1) {
+              return "status-warn";
+            }
+            if (["BOARDING", "EMBARKASI", "DEBARKASI", "DISEMBARK", "CHECKIN", "CHECK IN", "NAIK KAPAL", "TURUN KAPAL"].indexOf(st) !== -1) {
+              return "status-info";
+            }
+            if (["PERSIAPAN", "PREPARING", "SANDAR", "BERTHING", "PENYANDARAN"].indexOf(st) !== -1) {
+              return "status-prep";
+            }
+            if (["ONSCHEDULE", "ON SCHEDULE", "TERJADWAL", "BERANGKAT", "DEPARTED", "AKTIF", "OPEN"].indexOf(st) !== -1) {
+              return "status-ok";
+            }
+            return "status-neutral";
+          }
+
+          function formatDestinationHtml(destRaw) {
+            var parts = String(destRaw || "-")
+              .split(";")
+              .map(function (p) { return p.trim(); })
+              .filter(function (p) { return p.length > 0; });
+            return parts.length ? escapeHtml(parts.join(" → ")) : "-";
+          }
+
+          function formatGateHtml(gateRaw) {
+            var parts = String(gateRaw || "-")
+              .split(";")
+              .map(function (g) { return g.trim(); })
+              .filter(function (g) { return g.length > 0; });
+            if (!parts.length) return "<span class='gate-pill'>-</span>";
+            return parts.map(function (g) {
+              return "<span class='gate-pill'>" + escapeHtml(g) + "</span>";
+            }).join("");
+          }
+
+          function renderTableAndStats(isSlideTransition) {
+            var rows = state.rows || [];
+            var totalRows = rows.length;
+
+            if (statTableCount) statTableCount.textContent = String(totalRows);
+
+            var activeCount = rows.filter(function (r) {
+              var st = String(r[r.length - 1] || "").toUpperCase();
+              return st && ["CLOSE", "CLOSED", "BATAL", "CANCELLED"].indexOf(st) === -1;
+            }).length;
+            if (statActiveCount) statActiveCount.textContent = String(activeCount);
+
+            if (thead) {
+              var hdrs = (state.headers && state.headers.length)
+                ? state.headers
+                : ["Nama Kapal", "Destinasi", "EST. Datang", "EST. Berangkat", "Gate / Line", "Status Keberangkatan"];
+              thead.innerHTML = "<tr>" + hdrs.map(function (h) {
+                return "<th>" + escapeHtml(h) + "</th>";
+              }).join("") + "</tr>";
+            }
+
+            if (!totalRows) {
+              if (tbody) tbody.innerHTML = "";
+              if (emptyMsg) emptyMsg.style.display = "block";
+              if (slidePageBadge) slidePageBadge.classList.remove("visible");
+              return;
+            }
+
+            if (emptyMsg) emptyMsg.style.display = "none";
+
+            var totalSlides = Math.max(1, Math.ceil(totalRows / ROWS_PER_SLIDE));
+            if (state.currentSlide >= totalSlides) state.currentSlide = 0;
+
+            var startIdx = state.currentSlide * ROWS_PER_SLIDE;
+            var visibleRows = rows.slice(startIdx, startIdx + ROWS_PER_SLIDE);
+
+            if (slidePageBadge) {
+              if (totalSlides > 1) {
+                slidePageBadge.textContent = "Halaman " + (state.currentSlide + 1) + " / " + totalSlides;
+                slidePageBadge.classList.add("visible");
+              } else {
+                slidePageBadge.classList.remove("visible");
+              }
+            }
+
+            if (tbody) {
+              if (isSlideTransition) {
+                tbody.classList.remove("slide-animate");
+                void tbody.offsetWidth;
+                tbody.classList.add("slide-animate");
+              }
+
+              var colCount = (state.headers && state.headers.length) || 6;
+              tbody.innerHTML = visibleRows.map(function (r) {
+                var cells = [];
+                for (var c = 0; c < colCount; c++) {
+                  var val = r[c] != null ? String(r[c]).trim() : "-";
+                  var hdrName = String((state.headers && state.headers[c]) || "").toLowerCase();
+
+                  if (c === 0 || hdrName.indexOf("kapal") !== -1) {
+                    cells.push("<td><span class='ship-name'>" + escapeHtml(val || "-") + "</span></td>");
+                  } else if (hdrName.indexOf("destinasi") !== -1 || hdrName.indexOf("tujuan") !== -1 || c === 1) {
+                    cells.push("<td>" + formatDestinationHtml(val) + "</td>");
+                  } else if (hdrName.indexOf("gate") !== -1 || hdrName.indexOf("line") !== -1) {
+                    cells.push("<td>" + formatGateHtml(val) + "</td>");
+                  } else if (c === colCount - 1 || hdrName.indexOf("status") !== -1) {
+                    var badgeCls = getStatusBadgeClass(val);
+                    cells.push("<td><span class='status-badge " + badgeCls + "'>" + escapeHtml(val || "-") + "</span></td>");
+                  } else {
+                    cells.push("<td>" + escapeHtml(val || "-") + "</td>");
+                  }
+                }
+                return "<tr>" + cells.join("") + "</tr>";
+              }).join("");
+            }
+          }
+
+          function describeWeatherCode(code) {
+            if (code === 0) return { icon: "☀️", text: "Cerah" };
+            if (code >= 1 && code <= 3) return { icon: "⛅", text: "Cerah Berawan" };
+            if (code >= 45 && code <= 48) return { icon: "🌫️", text: "Berkabut" };
+            if (code >= 51 && code <= 67) return { icon: "🌧️", text: "Hujan Ringan" };
+            if (code >= 80 && code <= 82) return { icon: "🌦️", text: "Hujan Lokal" };
+            if (code >= 95) return { icon: "⛈️", text: "Hujan Petir" };
+            return { icon: "⛅", text: "Berawan" };
           }
 
           if (manualRefreshBtn) {
@@ -2595,89 +3018,38 @@
           }
 
           syncScheduleData(false);
-          setInterval(function () { syncScheduleData(false); }, 5000);
+          setInterval(function () {
+            syncScheduleData(false);
+          }, 10000);
 
-          /* =========================
-             7. CUACA PERAIRAN DUMAI (OPEN-METEO)
-             ========================= */
-          function describeWeatherCode(code) {
-            if (code === 0) return { icon: "☀️", text: "Cerah" };
-            if (code >= 1 && code <= 3) return { icon: "⛅", text: "Cerah Berawan" };
-            if (code === 45 || code === 48) return { icon: "🌫️", text: "Berkabut" };
-            if (code >= 51 && code <= 67) return { icon: "🌦️", text: "Hujan Ringan" };
-            if (code >= 80 && code <= 82) return { icon: "🌧️", text: "Hujan Lebat" };
-            if (code >= 95) return { icon: "⛈️", text: "Hujan Petir" };
-            return { icon: "⛅", text: "Berawan" };
-          }
+          setInterval(function () {
+            if (state.activeVideoScheduleId) return;
+            var totalSlides = Math.ceil((state.rows || []).length / ROWS_PER_SLIDE);
+            if (totalSlides > 1) {
+              state.currentSlide = (state.currentSlide + 1) % totalSlides;
+              renderTableAndStats(true);
+            }
+          }, SLIDE_INTERVAL_MS);
 
           async function fetchDumaiWeather() {
             try {
-              var url = "https://api.open-meteo.com/v1/forecast?latitude=1.6671&longitude=101.4432&current_weather=true";
-              var res = await fetch(url, { cache: "no-store" });
+              var url = "https://api.open-meteo.com/v1/forecast?latitude=1.6667&longitude=101.45&current_weather=true&timezone=Asia%2FJakarta";
+              var res = await fetch(url);
               if (!res.ok) return;
               var data = await res.json();
               if (data && data.current_weather) {
-                var temp = Math.round(Number(data.current_weather.temperature || 29));
-                var wind = Math.round(Number(data.current_weather.windspeed || 0));
-                var info = describeWeatherCode(Number(data.current_weather.weathercode || 2));
-                if (statWeather) statWeather.textContent = info.icon + " " + temp + "°C";
-                if (statWeatherDesc) statWeatherDesc.textContent = info.text + " • Angin " + wind + " km/j (Dumai)";
+                var temp = Math.round(data.current_weather.temperature);
+                var wInfo = describeWeatherCode(data.current_weather.weathercode);
+                if (statWeather) statWeather.textContent = wInfo.icon + " " + temp + "°C";
+                if (statWeatherDesc) statWeatherDesc.textContent = wInfo.text + " • Dumai (Open-Meteo)";
               }
             } catch (e) {}
           }
+
           fetchDumaiWeather();
-          setInterval(fetchDumaiWeather, 15 * 60 * 1000);
-
-          /* =========================
-             8. AUTO-UPDATE OTOMATIS UNTUK SEMUA DEVICE (TV / MONITOR / LAPTOP)
-             ========================= */
-          function normalizeHtmlSignature(rawHtml) {
-            // Hapus spasi berlebih / atribut dinamis agar perbandingan kode index.html akurat
-            return String(rawHtml || "")
-              .replace(/\s+/g, " ")
-              .trim();
-          }
-
-          async function checkForHtmlUpdate() {
-            if (state.isReloadingUpdate || state.activeVideoScheduleId) return;
-            try {
-              var baseUrl = window.location.href.split("#")[0].split("?")[0];
-              var res = await fetch(baseUrl + "?_nocache=" + Date.now(), {
-                method: "GET",
-                cache: "no-store",
-                headers: {
-                  "Cache-Control": "no-cache, no-store, must-revalidate",
-                  "Pragma": "no-cache"
-                }
-              });
-              if (!res.ok) return;
-              var htmlText = await res.text();
-              if (!htmlText || htmlText.length < 500) return;
-
-              var normalizedSig = normalizeHtmlSignature(htmlText);
-
-              if (state.initialHtmlFingerprint === null) {
-                state.initialHtmlFingerprint = normalizedSig;
-                return;
-              }
-
-              if (normalizedSig !== state.initialHtmlFingerprint) {
-                state.isReloadingUpdate = true;
-                if (isFullscreenActive()) {
-                  sessionStorage.setItem("dumai_restore_fullscreen_after_update", "1");
-                }
-                if (autoUpdateToast) autoUpdateToast.classList.add("visible");
-                setTimeout(function () {
-                  // Muat ulang tanpa cache lama agar semua device langsung memakai versi terbaru
-                  window.location.replace(baseUrl + "?_updated=" + Date.now());
-                }, 1500);
-              }
-            } catch (e) {}
-          }
-          setTimeout(checkForHtmlUpdate, 2000);
-          setInterval(checkForHtmlUpdate, 15000);
-        } catch (fatalErr) {
-          console.error("Dashboard initialization error:", fatalErr);
+          setInterval(fetchDumaiWeather, 600000);
+        } catch (err) {
+          console.error("Dashboard initialization error:", err);
         }
       }
 
