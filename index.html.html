@@ -1590,10 +1590,10 @@
             renderAdVideoScheduleList();
           });
 
-          function applyRemoteTvConfigObject(cfgObj) {
+          function applyRemoteTvConfigObject(cfgObj, forceApply) {
             if (!cfgObj || typeof cfgObj !== "object") return;
             var sig = JSON.stringify(cfgObj);
-            if (sig === state.lastRemoteConfigSig) return;
+            if (!forceApply && sig === state.lastRemoteConfigSig) return;
             state.lastRemoteConfigSig = sig;
 
             var anyChanged = false;
@@ -1642,7 +1642,7 @@
                 kdCabang: cfgObj.masterData.kdCabang !== undefined ? cfgObj.masterData.kdCabang : currentMaster.kdCabang,
                 kdTerminal: cfgObj.masterData.kdTerminal !== undefined ? cfgObj.masterData.kdTerminal : currentMaster.kdTerminal
               };
-              if (JSON.stringify(currentMaster) !== JSON.stringify(nextMaster)) {
+              if (forceApply || JSON.stringify(currentMaster) !== JSON.stringify(nextMaster)) {
                 localStorage.setItem(MASTER_DATA_STORAGE_KEY, JSON.stringify(nextMaster));
                 state.lastSignature = "";
                 state.currentSlide = 0;
@@ -1690,7 +1690,7 @@
             var remoteUrl = getActiveRemoteConfigUrl();
             if (!remoteUrl) {
               var inlineCfg = loadInlineRemoteConfig();
-              applyRemoteTvConfigObject(inlineCfg);
+              applyRemoteTvConfigObject(inlineCfg, false);
               return;
             }
             try {
@@ -1698,7 +1698,7 @@
               var res = await fetch(remoteUrl + sep + "_sync=" + Date.now(), { cache: "no-store" });
               if (!res || !res.ok) return;
               var json = await res.json();
-              applyRemoteTvConfigObject(json);
+              applyRemoteTvConfigObject(json, false);
             } catch (e) {}
           }
 
@@ -1708,7 +1708,8 @@
               ev.key === RUNNING_TEXT_STORAGE_KEY ||
               ev.key === LOGO_LEFT_KEY ||
               ev.key === LOGO_RIGHT_KEY ||
-              ev.key === THEME_STORAGE_KEY
+              ev.key === THEME_STORAGE_KEY ||
+              ev.key === INLINE_REMOTE_CONFIG_KEY
             ) {
               applyLiveConfigFromStorage();
               showAutoUpdateNotice("🔄 Pengaturan tampilan diperbarui secara otomatis.");
@@ -1822,7 +1823,6 @@
           var statWeatherDesc = document.getElementById("statWeatherDesc");
           var manualRefreshBtn = document.getElementById("manualRefreshBtn");
           var liveClock = document.getElementById("liveClock");
-          var inlineTickerText = document.getElementById("inlineTickerText");
 
           function escapeHtml(str) {
             return String(str == null ? "" : str)
@@ -1883,11 +1883,14 @@
              ========================= */
           var themeToggleBtn = document.getElementById("themeToggleBtn");
           function applyTheme(isDark) {
-            if (isDark) {
+            var darkBool = Boolean(isDark);
+            if (darkBool) {
               document.body.classList.add("dark-mode");
+              document.documentElement.setAttribute("data-theme", "dark");
               if (themeToggleBtn) themeToggleBtn.textContent = "☀️ Mode Terang";
             } else {
               document.body.classList.remove("dark-mode");
+              document.documentElement.setAttribute("data-theme", "light");
               if (themeToggleBtn) themeToggleBtn.textContent = "🌙 Mode Gelap";
             }
           }
@@ -1899,6 +1902,7 @@
               var nextDark = !document.body.classList.contains("dark-mode");
               applyTheme(nextDark);
               localStorage.setItem(THEME_STORAGE_KEY, nextDark ? "1" : "0");
+              broadcastTvSync("CONFIG_UPDATED");
             });
           }
 
@@ -2069,12 +2073,14 @@
           }
 
           function applyRunningText(rawText) {
-            if (!inlineTickerText) return;
             var formatted = formatRunningTextForDisplay(rawText).toUpperCase();
-            inlineTickerText.textContent = formatted;
-            inlineTickerText.style.animation = "none";
-            void inlineTickerText.offsetWidth;
-            inlineTickerText.style.animation = "";
+            var tickerEls = document.querySelectorAll("#inlineTickerText, .inline-ticker-text");
+            tickerEls.forEach(function (el) {
+              el.textContent = formatted;
+              el.style.animation = "none";
+              void el.offsetWidth;
+              el.style.animation = "";
+            });
           }
 
           var initialRunningText = localStorage.getItem(RUNNING_TEXT_STORAGE_KEY) || DEFAULT_RUNNING_TEXT;
@@ -2098,6 +2104,7 @@
               var val = ((modalRunningTextInput && modalRunningTextInput.value || "").trim() || DEFAULT_RUNNING_TEXT).toUpperCase();
               localStorage.setItem(RUNNING_TEXT_STORAGE_KEY, val);
               applyRunningText(val);
+              broadcastTvSync("CONFIG_UPDATED");
               runningTextModal.classList.remove("open");
             });
           }
@@ -2106,6 +2113,7 @@
               localStorage.removeItem(RUNNING_TEXT_STORAGE_KEY);
               if (modalRunningTextInput) modalRunningTextInput.value = DEFAULT_RUNNING_TEXT;
               applyRunningText(DEFAULT_RUNNING_TEXT);
+              broadcastTvSync("CONFIG_UPDATED");
             });
           }
 
@@ -2123,28 +2131,28 @@
           var leftLogoUrl = document.getElementById("leftLogoUrl");
           var rightLogoFile = document.getElementById("rightLogoFile");
           var rightLogoUrl = document.getElementById("rightLogoUrl");
-          var headerLogoLeft = document.getElementById("headerLogoLeft");
-          var headerLogoRight = document.getElementById("headerLogoRight");
 
           function renderHeaderLogos() {
+            var leftSlot = document.getElementById("headerLogoLeft");
+            var rightSlot = document.getElementById("headerLogoRight");
             var leftSrc = localStorage.getItem(LOGO_LEFT_KEY) || "";
             var rightSrc = localStorage.getItem(LOGO_RIGHT_KEY) || "";
-            if (headerLogoLeft) {
+            if (leftSlot) {
               if (leftSrc && leftSrc.indexOf("data:image/svg+xml") !== 0) {
-                headerLogoLeft.innerHTML = "<img src='" + escapeHtml(leftSrc) + "' alt='Logo Kiri' />";
-                var lImg = headerLogoLeft.querySelector("img");
-                if (lImg) lImg.onerror = function () { headerLogoLeft.innerHTML = ""; };
+                leftSlot.innerHTML = "<img src='" + escapeHtml(leftSrc) + "' alt='Logo Kiri' />";
+                var lImg = leftSlot.querySelector("img");
+                if (lImg) lImg.onerror = function () { leftSlot.innerHTML = ""; };
               } else {
-                headerLogoLeft.innerHTML = "";
+                leftSlot.innerHTML = "";
               }
             }
-            if (headerLogoRight) {
+            if (rightSlot) {
               if (rightSrc && rightSrc.indexOf("data:image/svg+xml") !== 0) {
-                headerLogoRight.innerHTML = "<img src='" + escapeHtml(rightSrc) + "' alt='Logo Kanan' />";
-                var rImg = headerLogoRight.querySelector("img");
-                if (rImg) rImg.onerror = function () { headerLogoRight.innerHTML = ""; };
+                rightSlot.innerHTML = "<img src='" + escapeHtml(rightSrc) + "' alt='Logo Kanan' />";
+                var rImg = rightSlot.querySelector("img");
+                if (rImg) rImg.onerror = function () { rightSlot.innerHTML = ""; };
               } else {
-                headerLogoRight.innerHTML = "";
+                rightSlot.innerHTML = "";
               }
             }
           }
@@ -2236,6 +2244,7 @@
               }
 
               renderHeaderLogos();
+              broadcastTvSync("CONFIG_UPDATED");
               if (logoModal) logoModal.classList.remove("open");
             });
           }
@@ -2246,6 +2255,7 @@
               if (lCurr) localStorage.setItem(LOGO_LEFT_KEY, await stripDarkBackgroundDataUrl(lCurr));
               if (rCurr) localStorage.setItem(LOGO_RIGHT_KEY, await stripDarkBackgroundDataUrl(rCurr));
               renderHeaderLogos();
+              broadcastTvSync("CONFIG_UPDATED");
             });
           }
           if (resetLogoBtn) {
@@ -2257,6 +2267,7 @@
               if (rightLogoFile) rightLogoFile.value = "";
               if (rightLogoUrl) rightLogoUrl.value = "";
               renderHeaderLogos();
+              broadcastTvSync("CONFIG_UPDATED");
             });
           }
 
@@ -3354,182 +3365,190 @@
               if (masterKdCabangInput) masterKdCabangInput.value = cfg.kdCabang || "";
               if (masterKdTerminalInput) masterKdTerminalInput.value = cfg.kdTerminal || "";
               if (masterDataFeedback) masterDataFeedback.style.display = "none";
-          toggleMasterSourceFields();
-          masterDataModal.classList.add("open");
-        });
-      }
-
-      /* =========================
-         4B. MODAL KONTROL JARAK JAUH TV (TANPA URL)
-         ========================= */
-      var remoteConfigModal = document.getElementById("remoteConfigModal");
-      var openRemoteConfigModalBtn = document.getElementById("openRemoteConfigModalBtn");
-      var closeRemoteConfigModalBtn = document.getElementById("closeRemoteConfigModalBtn");
-      var saveRemoteConfigBtn = document.getElementById("saveRemoteConfigBtn");
-      var clearRemoteConfigBtn = document.getElementById("clearRemoteConfigBtn");
-      var remoteLogoLeftFile = document.getElementById("remoteLogoLeftFile");
-      var remoteLogoRightFile = document.getElementById("remoteLogoRightFile");
-      var remoteDailyVideoFiles = document.getElementById("remoteDailyVideoFiles");
-      var remoteAdVideoFiles = document.getElementById("remoteAdVideoFiles");
-      var remoteDailyFileInfo = document.getElementById("remoteDailyFileInfo");
-      var remoteAdFileInfo = document.getElementById("remoteAdFileInfo");
-      var remoteDailyTimesInput = document.getElementById("remoteDailyTimesInput");
-      var remoteAdTimesInput = document.getElementById("remoteAdTimesInput");
-      var remoteConfigEditorJson = document.getElementById("remoteConfigEditorJson");
-      var remoteConfigFeedback = document.getElementById("remoteConfigFeedback");
-
-      function showRemoteConfigFeedback(msg, isError) {
-        if (!remoteConfigFeedback) return;
-        remoteConfigFeedback.style.display = "block";
-        remoteConfigFeedback.style.color = isError ? "#f87171" : "#4ade80";
-        remoteConfigFeedback.style.borderColor = isError ? "rgba(248,113,113,0.45)" : "rgba(74,222,128,0.45)";
-        remoteConfigFeedback.textContent = msg;
-      }
-
-      if (remoteDailyVideoFiles && remoteDailyFileInfo) {
-        remoteDailyVideoFiles.addEventListener("change", function () {
-          var cnt = remoteDailyVideoFiles.files ? remoteDailyVideoFiles.files.length : 0;
-          remoteDailyFileInfo.textContent = cnt > 0
-            ? ("📁 " + cnt + " file video harian dipilih (tanpa URL).")
-            : "Tanpa URL: pilih 1 atau banyak file video harian.";
-        });
-      }
-
-      if (remoteAdVideoFiles && remoteAdFileInfo) {
-        remoteAdVideoFiles.addEventListener("change", function () {
-          var cnt = remoteAdVideoFiles.files ? remoteAdVideoFiles.files.length : 0;
-          remoteAdFileInfo.textContent = cnt > 0
-            ? ("📁 " + cnt + " file video iklan dipilih (tanpa URL).")
-            : "Tanpa URL: pilih 1 atau banyak file video iklan.";
-        });
-      }
-
-      if (openRemoteConfigModalBtn && remoteConfigModal) {
-        openRemoteConfigModalBtn.addEventListener("click", function () {
-          if (remoteConfigEditorJson) {
-            remoteConfigEditorJson.value = JSON.stringify(loadInlineRemoteConfig(), null, 2);
+              toggleMasterSourceFields();
+              masterDataModal.classList.add("open");
+            });
           }
-          if (remoteConfigFeedback) {
-            remoteConfigFeedback.style.display = "none";
+
+          /* =========================
+             4B. MODAL KONTROL JARAK JAUH TV (TANPA URL)
+             ========================= */
+          var remoteConfigModal = document.getElementById("remoteConfigModal");
+          var openRemoteConfigModalBtn = document.getElementById("openRemoteConfigModalBtn");
+          var closeRemoteConfigModalBtn = document.getElementById("closeRemoteConfigModalBtn");
+          var saveRemoteConfigBtn = document.getElementById("saveRemoteConfigBtn");
+          var clearRemoteConfigBtn = document.getElementById("clearRemoteConfigBtn");
+          var remoteLogoLeftFile = document.getElementById("remoteLogoLeftFile");
+          var remoteLogoRightFile = document.getElementById("remoteLogoRightFile");
+          var remoteDailyVideoFiles = document.getElementById("remoteDailyVideoFiles");
+          var remoteAdVideoFiles = document.getElementById("remoteAdVideoFiles");
+          var remoteDailyFileInfo = document.getElementById("remoteDailyFileInfo");
+          var remoteAdFileInfo = document.getElementById("remoteAdFileInfo");
+          var remoteDailyTimesInput = document.getElementById("remoteDailyTimesInput");
+          var remoteAdTimesInput = document.getElementById("remoteAdTimesInput");
+          var remoteConfigEditorJson = document.getElementById("remoteConfigEditorJson");
+          var remoteConfigFeedback = document.getElementById("remoteConfigFeedback");
+
+          function showRemoteConfigFeedback(msg, isError) {
+            if (!remoteConfigFeedback) return;
+            remoteConfigFeedback.style.display = "block";
+            remoteConfigFeedback.style.color = isError ? "#f87171" : "#4ade80";
+            remoteConfigFeedback.style.borderColor = isError ? "rgba(248,113,113,0.45)" : "rgba(74,222,128,0.45)";
+            remoteConfigFeedback.textContent = msg;
           }
-          remoteConfigModal.classList.add("open");
-        });
-      }
 
-      if (closeRemoteConfigModalBtn && remoteConfigModal) {
-        closeRemoteConfigModalBtn.addEventListener("click", function () {
-          remoteConfigModal.classList.remove("open");
-        });
-      }
+          if (remoteDailyVideoFiles && remoteDailyFileInfo) {
+            remoteDailyVideoFiles.addEventListener("change", function () {
+              var cnt = remoteDailyVideoFiles.files ? remoteDailyVideoFiles.files.length : 0;
+              remoteDailyFileInfo.textContent = cnt > 0
+                ? ("📁 " + cnt + " file video harian dipilih (tanpa URL).")
+                : "Tanpa URL: pilih 1 atau banyak file video harian.";
+            });
+          }
 
-      if (clearRemoteConfigBtn) {
-        clearRemoteConfigBtn.addEventListener("click", function () {
-          try {
-            localStorage.removeItem(REMOTE_CONFIG_STORAGE_KEY);
-            localStorage.removeItem(INLINE_REMOTE_CONFIG_KEY);
-          } catch (e) {}
-          var defCfg = getDefaultInlineRemoteConfig();
-          if (remoteLogoLeftFile) remoteLogoLeftFile.value = "";
-          if (remoteLogoRightFile) remoteLogoRightFile.value = "";
-          if (remoteDailyVideoFiles) remoteDailyVideoFiles.value = "";
-          if (remoteAdVideoFiles) remoteAdVideoFiles.value = "";
-          if (remoteConfigEditorJson) remoteConfigEditorJson.value = JSON.stringify(defCfg, null, 2);
-          state.lastRemoteConfigSig = "";
-          applyRemoteTvConfigObject(defCfg);
-          showRemoteConfigFeedback("✅ Pengaturan direset ke default.", false);
-        });
-      }
+          if (remoteAdVideoFiles && remoteAdFileInfo) {
+            remoteAdVideoFiles.addEventListener("change", function () {
+              var cnt = remoteAdVideoFiles.files ? remoteAdVideoFiles.files.length : 0;
+              remoteAdFileInfo.textContent = cnt > 0
+                ? ("📁 " + cnt + " file video iklan dipilih (tanpa URL).")
+                : "Tanpa URL: pilih 1 atau banyak file video iklan.";
+            });
+          }
 
-      if (saveRemoteConfigBtn) {
-        saveRemoteConfigBtn.addEventListener("click", async function () {
-          var editorRaw = (remoteConfigEditorJson && remoteConfigEditorJson.value || "").trim();
-          var parsedEditor = {};
-
-          if (editorRaw) {
-            try {
-              parsedEditor = JSON.parse(editorRaw);
-              if (!parsedEditor || typeof parsedEditor !== "object") {
-                throw new Error("Format JSON harus berupa objek");
+          if (openRemoteConfigModalBtn && remoteConfigModal) {
+            openRemoteConfigModalBtn.addEventListener("click", function () {
+              var curCfg = loadInlineRemoteConfig();
+              curCfg.runningText = localStorage.getItem(RUNNING_TEXT_STORAGE_KEY) || curCfg.runningText || DEFAULT_RUNNING_TEXT;
+              var savedThemeFlag = localStorage.getItem(THEME_STORAGE_KEY);
+              if (savedThemeFlag !== null) {
+                curCfg.themeDark = savedThemeFlag === "1";
               }
-            } catch (parseErr) {
-              showRemoteConfigFeedback("❌ JSON tidak valid: " + ((parseErr && parseErr.message) || "periksa tanda koma/kurung"), true);
-              return;
-            }
+              if (remoteConfigEditorJson) {
+                remoteConfigEditorJson.value = JSON.stringify(curCfg, null, 2);
+              }
+              if (remoteConfigFeedback) {
+                remoteConfigFeedback.style.display = "none";
+              }
+              remoteConfigModal.classList.add("open");
+            });
           }
 
-          saveRemoteConfigBtn.disabled = true;
-          saveRemoteConfigBtn.textContent = "Menerapkan...";
-          try {
-            var lFile = remoteLogoLeftFile && remoteLogoLeftFile.files && remoteLogoLeftFile.files[0];
-            var rFile = remoteLogoRightFile && remoteLogoRightFile.files && remoteLogoRightFile.files[0];
-            var dailyFiles = remoteDailyVideoFiles && remoteDailyVideoFiles.files ? Array.from(remoteDailyVideoFiles.files) : [];
-            var adFiles = remoteAdVideoFiles && remoteAdVideoFiles.files ? Array.from(remoteAdVideoFiles.files) : [];
-
-            var logoUpdated = false;
-            if (lFile) {
-              var lData = await readFileAsDataUrl(lFile);
-              lData = await stripDarkBackgroundDataUrl(lData);
-              if (lData) {
-                localStorage.setItem(LOGO_LEFT_KEY, lData);
-                logoUpdated = true;
-              }
-            }
-            if (rFile) {
-              var rData = await readFileAsDataUrl(rFile);
-              rData = await stripDarkBackgroundDataUrl(rData);
-              if (rData) {
-                localStorage.setItem(LOGO_RIGHT_KEY, rData);
-                logoUpdated = true;
-              }
-            }
-            if (logoUpdated) {
-              renderHeaderLogos();
-            }
-
-            var addedDaily = await appendLocalVideosToSchedule(
-              dailyFiles,
-              "daily",
-              remoteDailyTimesInput && remoteDailyTimesInput.value || "08:00, 13:00"
-            );
-            var addedAd = await appendLocalVideosToSchedule(
-              adFiles,
-              "ad",
-              remoteAdTimesInput && remoteAdTimesInput.value || "09:00, 15:00"
-            );
-
-            try {
-              localStorage.setItem(INLINE_REMOTE_CONFIG_KEY, JSON.stringify(parsedEditor));
-            } catch (e) {}
-
-            state.lastRemoteConfigSig = "";
-            applyRemoteTvConfigObject(parsedEditor);
-            applyLiveConfigFromStorage();
-            broadcastTvSync("CONFIG_UPDATED");
-
-            if (remoteLogoLeftFile) remoteLogoLeftFile.value = "";
-            if (remoteLogoRightFile) remoteLogoRightFile.value = "";
-            if (remoteDailyVideoFiles) remoteDailyVideoFiles.value = "";
-            if (remoteAdVideoFiles) remoteAdVideoFiles.value = "";
-            if (remoteDailyFileInfo) remoteDailyFileInfo.textContent = "Tanpa URL: pilih 1 atau banyak file video harian.";
-            if (remoteAdFileInfo) remoteAdFileInfo.textContent = "Tanpa URL: pilih 1 atau banyak file video iklan.";
-
-            var summaryParts = ["Teks & tema diterapkan"];
-            if (logoUpdated) summaryParts.push("logo lokal diperbarui");
-            if (addedDaily > 0) summaryParts.push(addedDaily + " video harian lokal disimpan");
-            if (addedAd > 0) summaryParts.push(addedAd + " video iklan lokal disimpan");
-
-            showRemoteConfigFeedback("✅ " + summaryParts.join(", ") + "!", false);
-            setTimeout(function () {
-              if (remoteConfigModal) remoteConfigModal.classList.remove("open");
-            }, 350);
-          } finally {
-            saveRemoteConfigBtn.disabled = false;
-            saveRemoteConfigBtn.textContent = "Terapkan & Simpan";
+          if (closeRemoteConfigModalBtn && remoteConfigModal) {
+            closeRemoteConfigModalBtn.addEventListener("click", function () {
+              remoteConfigModal.classList.remove("open");
+            });
           }
-        });
-      }
 
-      if (closeMasterDataModalBtn && masterDataModal) {
+          if (clearRemoteConfigBtn) {
+            clearRemoteConfigBtn.addEventListener("click", function () {
+              try {
+                localStorage.removeItem(REMOTE_CONFIG_STORAGE_KEY);
+                localStorage.removeItem(INLINE_REMOTE_CONFIG_KEY);
+                localStorage.removeItem(RUNNING_TEXT_STORAGE_KEY);
+                localStorage.setItem(THEME_STORAGE_KEY, "1");
+              } catch (e) {}
+              var defCfg = getDefaultInlineRemoteConfig();
+              if (remoteLogoLeftFile) remoteLogoLeftFile.value = "";
+              if (remoteLogoRightFile) remoteLogoRightFile.value = "";
+              if (remoteDailyVideoFiles) remoteDailyVideoFiles.value = "";
+              if (remoteAdVideoFiles) remoteAdVideoFiles.value = "";
+              if (remoteConfigEditorJson) remoteConfigEditorJson.value = JSON.stringify(defCfg, null, 2);
+              applyRemoteTvConfigObject(defCfg, true);
+              applyLiveConfigFromStorage();
+              broadcastTvSync("CONFIG_UPDATED");
+              showRemoteConfigFeedback("✅ Pengaturan direset ke default.", false);
+            });
+          }
+
+          if (saveRemoteConfigBtn) {
+            saveRemoteConfigBtn.addEventListener("click", async function () {
+              var editorRaw = (remoteConfigEditorJson && remoteConfigEditorJson.value || "").trim();
+              var parsedEditor = {};
+
+              if (editorRaw) {
+                try {
+                  parsedEditor = JSON.parse(editorRaw);
+                  if (!parsedEditor || typeof parsedEditor !== "object") {
+                    throw new Error("Format JSON harus berupa objek");
+                  }
+                } catch (parseErr) {
+                  showRemoteConfigFeedback("❌ JSON tidak valid: " + ((parseErr && parseErr.message) || "periksa tanda koma/kurung"), true);
+                  return;
+                }
+              }
+
+              saveRemoteConfigBtn.disabled = true;
+              saveRemoteConfigBtn.textContent = "Menerapkan...";
+              try {
+                var lFile = remoteLogoLeftFile && remoteLogoLeftFile.files && remoteLogoLeftFile.files[0];
+                var rFile = remoteLogoRightFile && remoteLogoRightFile.files && remoteLogoRightFile.files[0];
+                var dailyFiles = remoteDailyVideoFiles && remoteDailyVideoFiles.files ? Array.from(remoteDailyVideoFiles.files) : [];
+                var adFiles = remoteAdVideoFiles && remoteAdVideoFiles.files ? Array.from(remoteAdVideoFiles.files) : [];
+
+                var logoUpdated = false;
+                if (lFile) {
+                  var lData = await readFileAsDataUrl(lFile);
+                  lData = await stripDarkBackgroundDataUrl(lData);
+                  if (lData) {
+                    localStorage.setItem(LOGO_LEFT_KEY, lData);
+                    logoUpdated = true;
+                  }
+                }
+                if (rFile) {
+                  var rData = await readFileAsDataUrl(rFile);
+                  rData = await stripDarkBackgroundDataUrl(rData);
+                  if (rData) {
+                    localStorage.setItem(LOGO_RIGHT_KEY, rData);
+                    logoUpdated = true;
+                  }
+                }
+                if (logoUpdated) {
+                  renderHeaderLogos();
+                }
+
+                var addedDaily = await appendLocalVideosToSchedule(
+                  dailyFiles,
+                  "daily",
+                  remoteDailyTimesInput && remoteDailyTimesInput.value || "08:00, 13:00"
+                );
+                var addedAd = await appendLocalVideosToSchedule(
+                  adFiles,
+                  "ad",
+                  remoteAdTimesInput && remoteAdTimesInput.value || "09:00, 15:00"
+                );
+
+                try {
+                  localStorage.setItem(INLINE_REMOTE_CONFIG_KEY, JSON.stringify(parsedEditor));
+                } catch (e) {}
+
+                applyRemoteTvConfigObject(parsedEditor, true);
+                applyLiveConfigFromStorage();
+                broadcastTvSync("CONFIG_UPDATED");
+
+                if (remoteLogoLeftFile) remoteLogoLeftFile.value = "";
+                if (remoteLogoRightFile) remoteLogoRightFile.value = "";
+                if (remoteDailyVideoFiles) remoteDailyVideoFiles.value = "";
+                if (remoteAdVideoFiles) remoteAdVideoFiles.value = "";
+                if (remoteDailyFileInfo) remoteDailyFileInfo.textContent = "Tanpa URL: pilih 1 atau banyak file video harian.";
+                if (remoteAdFileInfo) remoteAdFileInfo.textContent = "Tanpa URL: pilih 1 atau banyak file video iklan.";
+
+                var summaryParts = ["Teks & tema diterapkan"];
+                if (logoUpdated) summaryParts.push("logo lokal diperbarui");
+                if (addedDaily > 0) summaryParts.push(addedDaily + " video harian lokal disimpan");
+                if (addedAd > 0) summaryParts.push(addedAd + " video iklan lokal disimpan");
+
+                showRemoteConfigFeedback("✅ " + summaryParts.join(", ") + "!", false);
+                setTimeout(function () {
+                  if (remoteConfigModal) remoteConfigModal.classList.remove("open");
+                }, 250);
+              } finally {
+                saveRemoteConfigBtn.disabled = false;
+                saveRemoteConfigBtn.textContent = "Terapkan & Simpan";
+              }
+            });
+          }
+
+          if (closeMasterDataModalBtn && masterDataModal) {
             closeMasterDataModalBtn.addEventListener("click", function () {
               masterDataModal.classList.remove("open");
             });
