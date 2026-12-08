@@ -317,10 +317,10 @@
       background: rgba(234, 179, 8, 0.14);
       border: 1px solid rgba(234, 179, 8, 0.45);
       border-radius: 10px;
-      padding: 0.34rem 0.85rem 0.34rem 0.42rem;
+      padding: 0.34rem 0.45rem 0.34rem 0.42rem;
       display: flex;
       align-items: center;
-      gap: 0.65rem;
+      gap: 0.55rem;
       overflow: hidden;
     }
 
@@ -339,6 +339,8 @@
 
     .inline-ticker-marquee {
       flex: 1;
+      min-width: 0;
+      width: 100%;
       overflow: hidden;
       white-space: nowrap;
       text-align: left;
@@ -352,12 +354,12 @@
 
     .inline-ticker-text {
       display: inline-block;
-      padding-left: 100%;
       white-space: nowrap;
       font-family: 'Roboto', sans-serif;
       text-transform: uppercase;
       color: var(--text-main);
-      animation: inlineTickerScroll 28s linear infinite;
+      will-change: transform;
+      animation: inlineTickerScroll 24s linear infinite;
     }
 
     .inline-ticker-wrap:hover .inline-ticker-text {
@@ -365,7 +367,7 @@
     }
 
     @keyframes inlineTickerScroll {
-      0% { transform: translateX(0); }
+      0% { transform: translateX(100%); }
       100% { transform: translateX(-100%); }
     }
 
