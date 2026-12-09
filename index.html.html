@@ -1378,6 +1378,9 @@
 
       const state = {
         rows: [],
+        lastRowsHash: "",
+        lastRemoteConfigHash: "",
+        lastAppFingerprint: "",
         currentPage: 0,
         pageSize: 10,
         slideTimer: null,
@@ -1682,6 +1685,74 @@
           state.config.videos = remoteVideos.concat(localOnlyVideos);
           localStorage.setItem(STORAGE_KEYS.localVideos, JSON.stringify(state.config.videos));
         }
+        broadcastCrossDeviceState();
+      }
+
+      const crossDeviceChannel =
+        typeof BroadcastChannel !== "undefined"
+          ? new BroadcastChannel("dumai_tv_realtime_sync_v2")
+          : null;
+
+      function broadcastCrossDeviceState() {
+        const payload = {
+          type: "CONFIG_SYNC",
+          ts: Date.now(),
+          config: {
+            themeDark: state.config.themeDark,
+            runningText: state.config.runningText,
+            runningTextColor: state.config.runningTextColor,
+            logoLeftUrl: state.config.logoLeftUrl,
+            logoRightUrl: state.config.logoRightUrl,
+            videos: state.config.videos
+          },
+          master: {
+            sourceType: localStorage.getItem(STORAGE_KEYS.sourceType) || "gsheet",
+            sheetUrl: localStorage.getItem(STORAGE_KEYS.sheetUrl) || "",
+            ptosrUrl: localStorage.getItem(STORAGE_KEYS.ptosrUrl) || "",
+            remoteUrl: localStorage.getItem(STORAGE_KEYS.remoteUrl) || ""
+          }
+        };
+        try {
+          if (crossDeviceChannel) crossDeviceChannel.postMessage(payload);
+        } catch (_) {}
+      }
+
+      function showAutoUpdateToast(message) {
+        const toast = getEl("autoUpdateToast");
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.add("visible");
+        clearTimeout(toast._hideTimer);
+        toast._hideTimer = setTimeout(function () {
+          toast.classList.remove("visible");
+        }, 3200);
+      }
+
+      async function checkAppSelfUpdate() {
+        try {
+          if (!window.location || window.location.protocol === "file:" || window.location.protocol === "blob:") {
+            return;
+          }
+          const pageUrl = window.location.href.split("#")[0];
+          const sep = pageUrl.indexOf("?") === -1 ? "?" : "&";
+          const res = await fetch(pageUrl + sep + "_ver=" + Date.now(), { cache: "no-store" });
+          if (!res.ok) return;
+          const htmlText = await res.text();
+          if (!htmlText || htmlText.length < 500) return;
+
+          const fingerprint = htmlText.length + "_" + htmlText.slice(0, 200) + "_" + htmlText.slice(-200);
+          if (!state.lastAppFingerprint) {
+            state.lastAppFingerprint = fingerprint;
+            return;
+          }
+          if (fingerprint !== state.lastAppFingerprint && !state.videoPlaying) {
+            state.lastAppFingerprint = fingerprint;
+            showAutoUpdateToast("🔄 Pembaruan aplikasi terdeteksi, menyinkronkan layar...");
+            setTimeout(function () {
+              window.location.reload();
+            }, 1400);
+          }
+        } catch (_) {}
       }
 
       function loadSavedLocalState() {
@@ -1858,7 +1929,7 @@
             if (!res.ok) throw new Error("HTTP " + res.status);
             const data = await res.json();
             const list = Array.isArray(data) ? data : (data.data || data.schedules || []);
-            state.rows = list.map(function (d) {
+            const nextRows = list.map(function (d) {
               return {
                 shipName: d.vesselName || d.namaKapal || d.shipName || "-",
                 destination: d.destination || d.tujuan || d.destinasi || "-",
@@ -1868,7 +1939,12 @@
                 status: d.status || "TERJADWAL"
               };
             });
-            renderScheduleTable();
+            const nextHash = JSON.stringify(nextRows);
+            if (nextHash !== state.lastRowsHash) {
+              state.lastRowsHash = nextHash;
+              state.rows = nextRows;
+              renderScheduleTable();
+            }
             return;
           }
 
@@ -1883,21 +1959,25 @@
           if (!res.ok) throw new Error("HTTP " + res.status);
           const text = await res.text();
           const parsed = parseCsvRows(text);
-          if (parsed.length <= 1) {
-            state.rows = [];
-          } else {
-            state.rows = parsed.slice(1).map(function (cols) {
-              return {
-                shipName: cols[0] || "-",
-                destination: cols[1] || "-",
-                estArrival: cols[2] || "-",
-                estDeparture: cols[3] || "-",
-                gateLine: cols[4] || "-",
-                status: cols[5] || "TERJADWAL"
-              };
-            });
+          const nextRows =
+            parsed.length <= 1
+              ? []
+              : parsed.slice(1).map(function (cols) {
+                  return {
+                    shipName: cols[0] || "-",
+                    destination: cols[1] || "-",
+                    estArrival: cols[2] || "-",
+                    estDeparture: cols[3] || "-",
+                    gateLine: cols[4] || "-",
+                    status: cols[5] || "TERJADWAL"
+                  };
+                });
+          const nextHash = JSON.stringify(nextRows);
+          if (nextHash !== state.lastRowsHash) {
+            state.lastRowsHash = nextHash;
+            state.rows = nextRows;
+            renderScheduleTable();
           }
-          renderScheduleTable();
         } catch (err) {
           console.warn("Gagal memuat jadwal master:", err);
         }
@@ -1916,10 +1996,13 @@
           const res = await fetch(remoteUrl + sep + "_ts=" + Date.now(), { cache: "no-store" });
           if (!res.ok) throw new Error("HTTP " + res.status);
           const data = await res.json();
-          localStorage.setItem(STORAGE_KEYS.remoteConfig, JSON.stringify(data));
+          const remoteHash = JSON.stringify(data);
+          const hasChanged = state.lastRemoteConfigHash !== "" && state.lastRemoteConfigHash !== remoteHash;
+          state.lastRemoteConfigHash = remoteHash;
+          localStorage.setItem(STORAGE_KEYS.remoteConfig, remoteHash);
 
-          const incomingVideos = Array.isArray(data.videos) ? data.videos : [];
-          let newlyAddedVideos = [];
+          const incomingVideos = Array.isArray(data && data.videos) ? data.videos : [];
+          const newlyAddedVideos = [];
 
           if (state.knownRemoteVideoIds === null) {
             state.knownRemoteVideoIds = {};
@@ -1938,17 +2021,20 @@
           }
 
           applyConfig(data);
-          const jsonArea = getEl("remoteJsonTextarea");
-          if (jsonArea) jsonArea.value = JSON.stringify(state.config, null, 2);
-
           incomingVideos.forEach(function (v) {
             preCacheRemoteVideoInBackground(v);
           });
 
+          if (hasChanged) {
+            showAutoUpdateToast("✅ Pengaturan layar diperbarui otomatis!");
+          }
+
+          const jsonArea = getEl("remoteJsonTextarea");
+          if (jsonArea && document.activeElement !== jsonArea) {
+            jsonArea.value = JSON.stringify(state.config, null, 2);
+          }
+
           if (newlyAddedVideos.length > 0) {
-            for (let i = 0; i < newlyAddedVideos.length; i++) {
-              await preCacheRemoteVideoInBackground(newlyAddedVideos[i]);
-            }
             if (state.videoPlaying) {
               state.videoQueue = state.videoQueue.concat(newlyAddedVideos);
             } else {
@@ -1958,7 +2044,7 @@
 
           if (updateStatusLabel && hintEl) {
             hintEl.style.color = "#4ade80";
-            hintEl.textContent = "✅ Terhubung! Sinkron otomatis tiap 5 detik & pre-cache aktif.";
+            hintEl.textContent = "✅ Terhubung! Sinkron otomatis tiap 3 detik & pre-cache aktif.";
           }
         } catch (err) {
           if (updateStatusLabel && hintEl) {
@@ -2452,6 +2538,8 @@
           localStorage.setItem(STORAGE_KEYS.sheetUrl, getEl("masterSheetInput").value.trim());
           localStorage.setItem(STORAGE_KEYS.ptosrUrl, getEl("ptosrEndpointInput").value.trim());
           getEl("masterDataModal").classList.remove("open");
+          state.lastRowsHash = "";
+          broadcastCrossDeviceState();
           loadMasterSchedule();
         };
 
@@ -2553,8 +2641,51 @@
           }
 
           getEl("remoteConfigModal").classList.remove("open");
+          broadcastCrossDeviceState();
           if (urlVal) syncRemoteConfig(false);
         };
+
+        if (crossDeviceChannel) {
+          crossDeviceChannel.onmessage = function (ev) {
+            const msg = ev && ev.data;
+            if (!msg || msg.type !== "CONFIG_SYNC") return;
+            if (msg.master) {
+              if (msg.master.sourceType) localStorage.setItem(STORAGE_KEYS.sourceType, msg.master.sourceType);
+              if (typeof msg.master.sheetUrl === "string") localStorage.setItem(STORAGE_KEYS.sheetUrl, msg.master.sheetUrl);
+              if (typeof msg.master.ptosrUrl === "string") localStorage.setItem(STORAGE_KEYS.ptosrUrl, msg.master.ptosrUrl);
+              if (typeof msg.master.remoteUrl === "string") localStorage.setItem(STORAGE_KEYS.remoteUrl, msg.master.remoteUrl);
+            }
+            if (msg.config) {
+              applyConfig(msg.config);
+            }
+            state.lastRowsHash = "";
+            loadMasterSchedule();
+          };
+        }
+
+        window.addEventListener("storage", function (e) {
+          if (!e || !e.key) return;
+          loadSavedLocalState();
+          if (e.key === STORAGE_KEYS.sheetUrl || e.key === STORAGE_KEYS.sourceType || e.key === STORAGE_KEYS.ptosrUrl) {
+            state.lastRowsHash = "";
+            loadMasterSchedule();
+          }
+          if (e.key === STORAGE_KEYS.remoteUrl) {
+            syncRemoteConfig(false);
+          }
+        });
+
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden) {
+            loadMasterSchedule();
+            syncRemoteConfig(false);
+          }
+        });
+
+        window.addEventListener("focus", function () {
+          loadMasterSchedule();
+          syncRemoteConfig(false);
+        });
 
         window.addEventListener("resize", function () {
           updateTickerScrollMetrics();
@@ -2567,8 +2698,13 @@
       async function initApp() {
         const params = new URLSearchParams(window.location.search);
         const paramRemote = params.get("remoteConfig");
+        const paramSheet = params.get("sheetUrl");
         if (paramRemote) {
           localStorage.setItem(STORAGE_KEYS.remoteUrl, paramRemote.trim());
+        }
+        if (paramSheet) {
+          localStorage.setItem(STORAGE_KEYS.sourceType, "gsheet");
+          localStorage.setItem(STORAGE_KEYS.sheetUrl, paramSheet.trim());
         }
 
         loadSavedLocalState();
@@ -2585,12 +2721,14 @@
         loadMasterSchedule();
         syncRemoteConfig(false);
         loadWeatherDumai();
+        checkAppSelfUpdate();
 
         setInterval(updateLiveClock, 1000);
-        setInterval(loadMasterSchedule, 5000);
+        setInterval(loadMasterSchedule, 3000);
         setInterval(function () {
           syncRemoteConfig(false);
-        }, 5000);
+        }, 3000);
+        setInterval(checkAppSelfUpdate, 15000);
         setInterval(loadWeatherDumai, 600000);
 
         state.slideTimer = setInterval(function () {
