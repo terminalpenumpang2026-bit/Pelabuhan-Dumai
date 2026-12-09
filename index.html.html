@@ -873,6 +873,17 @@
       cursor: pointer;
     }
 
+    .btn-play-xs {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--primary);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 6px;
+      padding: 0.25rem 0.5rem;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
     .ship-name {
       font-weight: 700;
       color: var(--primary);
@@ -1327,8 +1338,10 @@
         slideTimer: null,
         activeVideoCategory: "daily",
         playedMinuteKeys: {},
+        videoQueue: [],
         videoPlaying: false,
         videoStopTimer: null,
+        ytPlayer: null,
         config: {
           themeDark: true,
           runningText: DEFAULT_RUNNING_TEXT,
@@ -1680,11 +1693,57 @@
       }
 
       function extractYoutubeId(url) {
-        const m = String(url || "").match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{6,})/);
+        const m = String(url || "").match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{6,})/);
         return m ? m[1] : "";
       }
 
-      function stopScheduledVideo() {
+      function extractGoogleDriveFileId(url) {
+        const raw = String(url || "").trim();
+        if (!raw) return "";
+        const patterns = [
+          /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/,
+          /drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/,
+          /drive\.google\.com\/uc\?[^#]*[?&]id=([a-zA-Z0-9_-]+)/,
+          /drive\.usercontent\.google\.com\/[^#]*[?&]id=([a-zA-Z0-9_-]+)/
+        ];
+        for (let i = 0; i < patterns.length; i++) {
+          const m = raw.match(patterns[i]);
+          if (m && m[1]) return m[1];
+        }
+        return "";
+      }
+
+      function normalizeDirectMp4Url(url) {
+        const raw = String(url || "").trim();
+        if (!raw) return "";
+        const driveId = extractGoogleDriveFileId(raw);
+        if (driveId) {
+          return "https://drive.usercontent.google.com/download?id=" + driveId + "&export=download&confirm=t";
+        }
+        return raw;
+      }
+
+      function ensureYoutubeApiReady() {
+        return new Promise(function (resolve) {
+          if (window.YT && window.YT.Player) {
+            resolve(window.YT);
+            return;
+          }
+          const prevCallback = window.onYouTubeIframeAPIReady;
+          window.onYouTubeIframeAPIReady = function () {
+            if (typeof prevCallback === "function") prevCallback();
+            resolve(window.YT);
+          };
+          if (!document.getElementById("yt-iframe-api-script")) {
+            const tag = document.createElement("script");
+            tag.id = "yt-iframe-api-script";
+            tag.src = "https://www.youtube.com/iframe_api";
+            document.head.appendChild(tag);
+          }
+        });
+      }
+
+      function returnToDepartureBoard() {
         const panel = getEl("scheduledVideoPanel");
         const mount = getEl("scheduledVideoMount");
         const unmuteBtn = getEl("scheduledVideoUnmuteBtn");
@@ -1692,43 +1751,168 @@
           clearTimeout(state.videoStopTimer);
           state.videoStopTimer = null;
         }
+        if (state.ytPlayer && typeof state.ytPlayer.destroy === "function") {
+          try {
+            state.ytPlayer.destroy();
+          } catch (e) {}
+          state.ytPlayer = null;
+        }
         if (mount) mount.innerHTML = "";
         if (panel) panel.classList.remove("active");
         if (unmuteBtn) unmuteBtn.classList.remove("visible");
+        state.videoQueue = [];
         state.videoPlaying = false;
+        renderTablePage();
+        updateRunningTextAnimation(state.config.runningText);
       }
 
-      function playScheduledVideo(videoObj) {
+      function handleVideoFinished() {
+        if (state.videoStopTimer) {
+          clearTimeout(state.videoStopTimer);
+          state.videoStopTimer = null;
+        }
+        if (state.ytPlayer && typeof state.ytPlayer.destroy === "function") {
+          try {
+            state.ytPlayer.destroy();
+          } catch (e) {}
+          state.ytPlayer = null;
+        }
+        if (state.videoQueue.length > 0) {
+          const nextVideo = state.videoQueue.shift();
+          startSingleScheduledVideo(nextVideo);
+        } else {
+          returnToDepartureBoard();
+        }
+      }
+
+      function startSingleScheduledVideo(videoObj) {
         const panel = getEl("scheduledVideoPanel");
         const mount = getEl("scheduledVideoMount");
         const unmuteBtn = getEl("scheduledVideoUnmuteBtn");
-        if (!panel || !mount || !videoObj || !videoObj.url) return;
+        if (!panel || !mount || !videoObj || !videoObj.url) {
+          handleVideoFinished();
+          return;
+        }
 
-        stopScheduledVideo();
+        if (state.videoStopTimer) {
+          clearTimeout(state.videoStopTimer);
+          state.videoStopTimer = null;
+        }
+        if (unmuteBtn) unmuteBtn.classList.remove("visible");
+
         state.videoPlaying = true;
         panel.classList.add("active");
+        mount.innerHTML = "";
+
+        const dur = Math.max(0, Number(videoObj.durationSec || 0));
+        if (dur > 0) {
+          state.videoStopTimer = setTimeout(handleVideoFinished, dur * 1000);
+        }
 
         const ytId = extractYoutubeId(videoObj.url);
+        const driveId = extractGoogleDriveFileId(videoObj.url);
+
         if (ytId) {
-          const iframe = document.createElement("iframe");
-          iframe.src = "https://www.youtube.com/embed/" + ytId + "?autoplay=1&rel=0";
-          iframe.allow = "autoplay; encrypted-media; fullscreen";
-          iframe.allowFullscreen = true;
-          mount.appendChild(iframe);
+          const playerDiv = document.createElement("div");
+          playerDiv.id = "ytScheduledPlayer_" + Date.now();
+          playerDiv.style.width = "100%";
+          playerDiv.style.height = "100%";
+          mount.appendChild(playerDiv);
+
+          ensureYoutubeApiReady().then(function (YT) {
+            if (!state.videoPlaying) return;
+            state.ytPlayer = new YT.Player(playerDiv.id, {
+              width: "100%",
+              height: "100%",
+              videoId: ytId,
+              playerVars: {
+                autoplay: 1,
+                controls: 0,
+                rel: 0,
+                modestbranding: 1,
+                playsinline: 1
+              },
+              events: {
+                onReady: function (event) {
+                  event.target.playVideo();
+                },
+                onStateChange: function (event) {
+                  if (event.data === YT.PlayerState.ENDED) {
+                    handleVideoFinished();
+                  }
+                },
+                onError: function () {
+                  handleVideoFinished();
+                }
+              }
+            });
+          });
+        } else if (driveId) {
+          function mountDriveIframeFallback() {
+            mount.innerHTML = "";
+            const iframeEl = document.createElement("iframe");
+            iframeEl.src = "https://drive.google.com/file/d/" + driveId + "/preview?autoplay=1";
+            iframeEl.allow = "autoplay; fullscreen";
+            iframeEl.allowFullscreen = true;
+            iframeEl.style.width = "100%";
+            iframeEl.style.height = "100%";
+            iframeEl.style.border = "0";
+            mount.appendChild(iframeEl);
+
+            if (unmuteBtn) {
+              unmuteBtn.textContent = "⏭️ Tutup & Kembali ke Jadwal";
+              unmuteBtn.classList.add("visible");
+              unmuteBtn.onclick = function () {
+                unmuteBtn.textContent = "🔊 Aktifkan Suara";
+                handleVideoFinished();
+              };
+            }
+          }
+
+          if (dur > 0) {
+            mountDriveIframeFallback();
+          } else {
+            const driveVideoEl = document.createElement("video");
+            driveVideoEl.src = normalizeDirectMp4Url(videoObj.url);
+            driveVideoEl.autoplay = true;
+            driveVideoEl.loop = false;
+            driveVideoEl.playsInline = true;
+            driveVideoEl.preload = "auto";
+            driveVideoEl.controls = false;
+            driveVideoEl.onended = handleVideoFinished;
+            driveVideoEl.onerror = mountDriveIframeFallback;
+            mount.appendChild(driveVideoEl);
+
+            driveVideoEl.play().catch(function () {
+              driveVideoEl.muted = true;
+              driveVideoEl.play().catch(mountDriveIframeFallback);
+              if (unmuteBtn) {
+                unmuteBtn.textContent = "🔊 Aktifkan Suara";
+                unmuteBtn.classList.add("visible");
+                unmuteBtn.onclick = function () {
+                  driveVideoEl.muted = false;
+                  unmuteBtn.classList.remove("visible");
+                };
+              }
+            });
+          }
         } else {
           const videoEl = document.createElement("video");
-          videoEl.src = videoObj.url;
+          videoEl.src = normalizeDirectMp4Url(videoObj.url);
           videoEl.autoplay = true;
+          videoEl.loop = false;
           videoEl.playsInline = true;
+          videoEl.preload = "auto";
           videoEl.controls = false;
-          videoEl.onended = stopScheduledVideo;
-          videoEl.onerror = stopScheduledVideo;
+          videoEl.onended = handleVideoFinished;
+          videoEl.onerror = handleVideoFinished;
           mount.appendChild(videoEl);
 
           videoEl.play().catch(function () {
             videoEl.muted = true;
-            videoEl.play().catch(stopScheduledVideo);
+            videoEl.play().catch(handleVideoFinished);
             if (unmuteBtn) {
+              unmuteBtn.textContent = "🔊 Aktifkan Suara";
               unmuteBtn.classList.add("visible");
               unmuteBtn.onclick = function () {
                 videoEl.muted = false;
@@ -1737,15 +1921,15 @@
             }
           });
         }
+      }
 
-        const dur = Number(videoObj.durationSec || 0);
-        if (dur > 0) {
-          state.videoStopTimer = setTimeout(stopScheduledVideo, dur * 1000);
-        }
+      function enqueueAndPlayVideos(videoList) {
+        if (!Array.isArray(videoList) || !videoList.length) return;
+        state.videoQueue = videoList.slice(1);
+        startSingleScheduledVideo(videoList[0]);
       }
 
       function checkVideoSchedule() {
-        if (state.videoPlaying) return;
         const now = new Date();
         const hh = String(now.getHours()).padStart(2, "0");
         const mm = String(now.getMinutes()).padStart(2, "0");
@@ -1755,13 +1939,17 @@
         if (state.playedMinuteKeys[dayKey]) return;
 
         const allVideos = getAllScheduledVideos();
-        for (let i = 0; i < allVideos.length; i++) {
-          const v = allVideos[i];
+        const matchingVideos = allVideos.filter(function (v) {
           const times = Array.isArray(v.playTimes) ? v.playTimes : [];
-          if (times.some(function (t) { return String(t).trim() === nowTime; })) {
-            state.playedMinuteKeys[dayKey] = true;
-            playScheduledVideo(v);
-            break;
+          return times.some(function (t) { return String(t).trim() === nowTime; });
+        });
+
+        if (matchingVideos.length > 0) {
+          state.playedMinuteKeys[dayKey] = true;
+          if (state.videoPlaying) {
+            state.videoQueue = state.videoQueue.concat(matchingVideos);
+          } else {
+            enqueueAndPlayVideos(matchingVideos);
           }
         }
       }
@@ -1843,26 +2031,49 @@
         } catch (err) {
           localList = [];
         }
-        const filtered = localList.filter(function (v) {
+        const remoteList = Array.isArray(state.config.videos) ? state.config.videos : [];
+        const combined = remoteList.map(function (v) {
+          return Object.assign({}, v, { isRemote: true });
+        }).concat(localList);
+
+        const filtered = combined.filter(function (v) {
           return v.category === state.activeVideoCategory;
         });
 
         if (!filtered.length) {
-          listEl.innerHTML = '<div class="form-hint">Belum ada jadwal video lokal pada kategori ini.</div>';
+          listEl.innerHTML = '<div class="form-hint">Belum ada jadwal video pada kategori ini.</div>';
           return;
         }
 
         listEl.innerHTML = filtered.map(function (item) {
+          const sourceTag = item.isRemote ? " • [Google Sheets]" : " • [Lokal]";
+          const deleteBtnHtml = item.isRemote
+            ? ""
+            : '<button type="button" class="btn-danger-xs" data-del-vid="' + escapeHtml(item.id) + '">Hapus</button>';
           return (
             '<div class="video-schedule-item">' +
             '<div class="video-schedule-item-info">' +
             '<div class="video-schedule-item-title">' + escapeHtml(item.title) + "</div>" +
-            '<div class="video-schedule-item-meta">Jam: ' + escapeHtml((item.playTimes || []).join(", ")) + "</div>" +
+            '<div class="video-schedule-item-meta">Jam: ' + escapeHtml((item.playTimes || []).join(", ")) + sourceTag + "</div>" +
             "</div>" +
-            '<button type="button" class="btn-danger-xs" data-del-vid="' + escapeHtml(item.id) + '">Hapus</button>' +
+            '<div style="display:flex;gap:0.35rem;">' +
+            '<button type="button" class="btn-play-xs" data-play-vid="' + escapeHtml(item.id) + '">▶️ Uji</button>' +
+            deleteBtnHtml +
+            "</div>" +
             "</div>"
           );
         }).join("");
+
+        listEl.querySelectorAll("[data-play-vid]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const targetId = btn.getAttribute("data-play-vid");
+            const found = filtered.find(function (v) { return v.id === targetId; });
+            if (found) {
+              getEl("videoModal").classList.remove("open");
+              enqueueAndPlayVideos([found]);
+            }
+          });
+        });
 
         listEl.querySelectorAll("[data-del-vid]").forEach(function (btn) {
           btn.addEventListener("click", function () {
