@@ -341,7 +341,7 @@
       white-space: nowrap;
       font-family: 'Roboto', sans-serif;
       text-transform: uppercase;
-      color: var(--text-main);
+      color: var(--running-text-color, var(--text-main));
       will-change: transform;
       animation: inlineTickerScroll var(--ticker-duration, 24s) linear infinite;
     }
@@ -1351,6 +1351,7 @@
         logoLeft: "dumai_logo_left_v2",
         logoRight: "dumai_logo_right_v2",
         runningText: "dumai_running_text_v2",
+        runningTextColor: "dumai_running_text_color_v2",
         localVideos: "dumai_local_videos_v2"
       };
 
@@ -1376,6 +1377,7 @@
         config: {
           themeDark: true,
           runningText: DEFAULT_RUNNING_TEXT,
+          runningTextColor: "",
           logoLeftUrl: "",
           logoRightUrl: "",
           videos: []
@@ -1551,6 +1553,48 @@
         localStorage.setItem(STORAGE_KEYS.runningText, clean);
       }
 
+      function normalizeCssColor(rawColor) {
+        const trimmed = String(rawColor || "").trim();
+        if (!trimmed) return "";
+        const testEl = document.createElement("span");
+        testEl.style.color = "";
+        testEl.style.color = trimmed;
+        return testEl.style.color ? trimmed : "";
+      }
+
+      function syncRunningTextColorControls(colorVal) {
+        const picker = getEl("remoteRunningTextColorPicker");
+        const input = getEl("remoteRunningTextColorInput");
+        if (input) {
+          input.value = colorVal || "";
+        }
+        if (picker) {
+          if (/^#[0-9a-fA-F]{6}$/.test(colorVal || "")) {
+            picker.value = colorVal;
+          } else if (/^#[0-9a-fA-F]{3}$/.test(colorVal || "")) {
+            const c = colorVal;
+            picker.value = "#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3];
+          }
+        }
+      }
+
+      function applyRunningTextColor(colorVal) {
+        const validColor = normalizeCssColor(colorVal);
+        state.config.runningTextColor = validColor;
+        const el = getEl("inlineTickerText");
+        if (el) {
+          if (validColor) {
+            el.style.setProperty("--running-text-color", validColor);
+            el.style.setProperty("color", validColor, "important");
+          } else {
+            el.style.removeProperty("--running-text-color");
+            el.style.removeProperty("color");
+          }
+        }
+        localStorage.setItem(STORAGE_KEYS.runningTextColor, validColor);
+        syncRunningTextColorControls(validColor);
+      }
+
       function applyLogos(leftUrl, rightUrl) {
         state.config.logoLeftUrl = leftUrl || "";
         state.config.logoRightUrl = rightUrl || "";
@@ -1577,6 +1621,9 @@
         if (typeof cfg.runningText === "string" && cfg.runningText.trim()) {
           applyRunningText(cfg.runningText);
         }
+        if (typeof cfg.runningTextColor === "string") {
+          applyRunningTextColor(cfg.runningTextColor);
+        }
         if (typeof cfg.logoLeftUrl === "string" || typeof cfg.logoRightUrl === "string") {
           applyLogos(
             typeof cfg.logoLeftUrl === "string" ? cfg.logoLeftUrl : state.config.logoLeftUrl,
@@ -1601,6 +1648,9 @@
 
         const savedText = localStorage.getItem(STORAGE_KEYS.runningText);
         applyRunningText(savedText || DEFAULT_RUNNING_TEXT);
+
+        const savedTextColor = localStorage.getItem(STORAGE_KEYS.runningTextColor) || "";
+        applyRunningTextColor(savedTextColor);
 
         const savedLeft = localStorage.getItem(STORAGE_KEYS.logoLeft) || "";
         const savedRight = localStorage.getItem(STORAGE_KEYS.logoRight) || "";
@@ -2366,8 +2416,34 @@
         // Modal Kontrol Jarak Jauh
         getEl("openRemoteConfigModalBtn").onclick = function () {
           getEl("remoteUrlInput").value = localStorage.getItem(STORAGE_KEYS.remoteUrl) || "";
+          syncRunningTextColorControls(state.config.runningTextColor || "");
           getEl("remoteJsonTextarea").value = JSON.stringify(state.config, null, 2);
           getEl("remoteConfigModal").classList.add("open");
+        };
+        getEl("remoteRunningTextColorPicker").oninput = function (e) {
+          const picked = e.target.value;
+          if (getEl("remoteRunningTextColorInput")) {
+            getEl("remoteRunningTextColorInput").value = picked;
+          }
+          applyRunningTextColor(picked);
+          if (getEl("remoteJsonTextarea")) {
+            try {
+              const obj = JSON.parse(getEl("remoteJsonTextarea").value || "{}");
+              obj.runningTextColor = picked;
+              getEl("remoteJsonTextarea").value = JSON.stringify(obj, null, 2);
+            } catch (_) {}
+          }
+        };
+        getEl("remoteRunningTextColorInput").oninput = function (e) {
+          const typed = e.target.value;
+          applyRunningTextColor(typed);
+          if (getEl("remoteJsonTextarea")) {
+            try {
+              const obj = JSON.parse(getEl("remoteJsonTextarea").value || "{}");
+              obj.runningTextColor = normalizeCssColor(typed);
+              getEl("remoteJsonTextarea").value = JSON.stringify(obj, null, 2);
+            } catch (_) {}
+          }
         };
         getEl("closeRemoteConfigModalBtn").onclick = function () {
           getEl("remoteConfigModal").classList.remove("open");
@@ -2380,8 +2456,15 @@
           const urlVal = getEl("remoteUrlInput").value.trim();
           localStorage.setItem(STORAGE_KEYS.remoteUrl, urlVal);
 
+          const colorInputVal = getEl("remoteRunningTextColorInput")
+            ? getEl("remoteRunningTextColorInput").value.trim()
+            : "";
+
           try {
             const parsed = JSON.parse(getEl("remoteJsonTextarea").value || "{}");
+            if (colorInputVal !== "" || typeof parsed.runningTextColor === "string") {
+              parsed.runningTextColor = colorInputVal !== "" ? colorInputVal : parsed.runningTextColor;
+            }
             applyConfig(parsed);
           } catch (err) {
             alert("Format JSON konfigurasi tidak valid: " + err.message);
