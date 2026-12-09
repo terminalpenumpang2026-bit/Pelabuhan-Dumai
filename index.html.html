@@ -294,8 +294,8 @@
     }
 
     body.is-fullscreen .inline-ticker-text {
-      --ticker-start: 100%;
-      --ticker-end: -100%;
+      --ticker-start: var(--ticker-start-px, 100%);
+      --ticker-end: var(--ticker-end-px, -100%);
       display: inline-block;
       white-space: nowrap;
       transform: translateX(var(--ticker-start, 100%));
@@ -352,12 +352,15 @@
     }
 
     .inline-ticker-text {
+      --ticker-start: var(--ticker-start-px, 100%);
+      --ticker-end: var(--ticker-end-px, -100%);
       display: inline-block;
       white-space: nowrap;
       font-family: 'Roboto', sans-serif;
       text-transform: uppercase;
       color: var(--running-text-color, var(--text-main));
       will-change: transform;
+      transform: translateX(var(--ticker-start, 100%));
       animation: inlineTickerScroll var(--ticker-duration, 24s) linear infinite;
     }
 
@@ -1347,14 +1350,14 @@
 
       <div class="modal-actions">
         <button type="button" class="btn-secondary" id="closeRemoteConfigModalBtn">Batal</button>
-        <button type="button" class="btn-primary" id="saveRemoteConfigBtn">Terapkan &amp; Simpan</button>
-      </div>
+      <button type="button" class="btn-primary" id="saveRemoteConfigBtn">Terapkan &amp; Simpan</button>
     </div>
   </div>
+</div>
 
-  <footer>MELAYANI SEPENUH HATI</footer>
+<footer style="width: 100%; text-align: center; display: flex; align-items: center; justify-content: center; margin: 0 auto; padding: 0.45rem 1rem; font-size: clamp(0.74rem, 0.9vw, 0.92rem); font-weight: 700; letter-spacing: 1.5px; color: var(--text-muted); flex-shrink: 0;">MELAYANI SEPENUH HATI</footer>
 
-  <script>
+<script>
     (function () {
       const STORAGE_KEYS = {
         sheetUrl: "dumai_master_sheet_url_v2",
@@ -1562,12 +1565,34 @@
         const el = getEl("inlineTickerText");
         if (el) {
           el.textContent = clean;
-          el.style.setProperty("--ticker-start", "100%");
-          el.style.setProperty("--ticker-end", "-100%");
-          const dur = Math.max(16, Math.min(55, Math.round(clean.length * 0.24)));
-          el.style.setProperty("--ticker-duration", dur + "s");
+          updateTickerScrollMetrics();
         }
         localStorage.setItem(STORAGE_KEYS.runningText, clean);
+      }
+
+      function updateTickerScrollMetrics() {
+        const el = getEl("inlineTickerText");
+        const marquee = getEl("inlineTickerMarquee");
+        if (!el || !marquee) return;
+
+        const containerWidth = marquee.clientWidth || 0;
+        const textWidth = el.scrollWidth || el.getBoundingClientRect().width || 0;
+        const startPx = containerWidth > 0 ? containerWidth : 0;
+        const endPx = textWidth > 0 ? -textWidth : -containerWidth;
+
+        el.style.setProperty("--ticker-start-px", startPx + "px");
+        el.style.setProperty("--ticker-end-px", endPx + "px");
+        el.style.setProperty("--ticker-start", startPx + "px");
+        el.style.setProperty("--ticker-end", endPx + "px");
+
+        const totalDistance = Math.max(400, startPx + Math.abs(endPx));
+        const speedPxPerSec = 58;
+        const dur = Math.max(20, Math.min(130, Math.round(totalDistance / speedPxPerSec)));
+        el.style.setProperty("--ticker-duration", dur + "s");
+
+        el.style.animation = "none";
+        void el.offsetWidth;
+        el.style.animation = "";
       }
 
       function normalizeCssColor(rawColor) {
@@ -2532,6 +2557,7 @@
         };
 
         window.addEventListener("resize", function () {
+          updateTickerScrollMetrics();
           if (!state.videoPlaying) {
             renderScheduleTable();
           }
@@ -2546,6 +2572,12 @@
         }
 
         loadSavedLocalState();
+        updateTickerScrollMetrics();
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(function () {
+            updateTickerScrollMetrics();
+          });
+        }
         await hydrateLocalDeviceVideos();
         bindEvents();
         bindAutoFullscreenOnConnect();
