@@ -1270,6 +1270,15 @@
         </div>
       </div>
 
+      <div class="form-group" style="border-top: 1px solid var(--border); padding-top: 0.7rem;">
+        <label for="syncDeviceShareLink">Link Sinkron Semua Perangkat (TV, HP, Tablet)</label>
+        <div style="display: flex; gap: 0.45rem;">
+          <input type="text" id="syncDeviceShareLink" readonly style="flex: 1; font-size: 0.76rem;" />
+          <button type="button" class="btn-secondary" id="copySyncShareLinkBtn" style="white-space: nowrap;">📋 Salin Link</button>
+        </div>
+        <div class="form-hint" id="copySyncShareHint">Buka link ini di TV, HP, atau tablet lain agar otomatis memakai Google Sheets &amp; pengaturan TV yang sama.</div>
+      </div>
+
       <div class="modal-actions">
         <button type="button" class="btn-secondary" id="closeMasterDataModalBtn">Batal</button>
         <button type="button" class="btn-primary" id="saveMasterDataBtn">Simpan &amp; Muat Data</button>
@@ -1417,7 +1426,7 @@
         lastRemoteConfigHash: "",
         lastAppFingerprint: "",
         currentPage: 0,
-        pageSize: 10,
+        pageSize: 5,
         slideTimer: null,
         playedMinuteKeys: {},
         knownRemoteVideoIds: null,
@@ -1568,16 +1577,7 @@
       }
 
       function computeOptimalPageSize() {
-        if (window.innerWidth <= 767) return 6;
-        const card = getEl("scheduleTableCard");
-        const thead = getEl("scheduleTableHead");
-        if (!card) return 10;
-        const cardHeight = card.clientHeight || Math.max(320, window.innerHeight - 280);
-        const headHeight = thead ? thead.offsetHeight : 44;
-        const availableBodyHeight = Math.max(160, cardHeight - headHeight - 8);
-        const estimatedRowHeight = document.body.classList.contains("is-fullscreen") ? 52 : 44;
-        const count = Math.floor(availableBodyHeight / estimatedRowHeight);
-        return Math.max(4, Math.min(20, count));
+        return 5;
       }
 
       function updateLiveClock() {
@@ -1717,6 +1717,25 @@
 
       function applyConfig(cfg) {
         if (!cfg || typeof cfg !== "object") return;
+        let masterChanged = false;
+        if (typeof cfg.sourceType === "string" && (cfg.sourceType === "gsheet" || cfg.sourceType === "ptosr")) {
+          if (localStorage.getItem(STORAGE_KEYS.sourceType) !== cfg.sourceType) {
+            localStorage.setItem(STORAGE_KEYS.sourceType, cfg.sourceType);
+            masterChanged = true;
+          }
+        }
+        if (typeof cfg.sheetUrl === "string" && cfg.sheetUrl.trim()) {
+          if (localStorage.getItem(STORAGE_KEYS.sheetUrl) !== cfg.sheetUrl.trim()) {
+            localStorage.setItem(STORAGE_KEYS.sheetUrl, cfg.sheetUrl.trim());
+            masterChanged = true;
+          }
+        }
+        if (typeof cfg.ptosrUrl === "string" && cfg.ptosrUrl.trim()) {
+          if (localStorage.getItem(STORAGE_KEYS.ptosrUrl) !== cfg.ptosrUrl.trim()) {
+            localStorage.setItem(STORAGE_KEYS.ptosrUrl, cfg.ptosrUrl.trim());
+            masterChanged = true;
+          }
+        }
         if (typeof cfg.themeDark === "boolean") {
           applyTheme(cfg.themeDark);
         }
@@ -1740,189 +1759,30 @@
         }
         localStorage.setItem(STORAGE_KEYS.remoteConfig, JSON.stringify(state.config));
         renderSavedVideosList();
-      }
-
-      function renderSavedVideosList() {
-        const listEl = getEl("remoteSavedVideoList");
-        if (!listEl) return;
-        const vids = state.config.videos || [];
-        if (!vids.length) {
-          listEl.innerHTML = "";
-          return;
-        }
-        listEl.innerHTML = vids
-          .map(function (v, idx) {
-            const badge = v.category === "ad" ? "📺 Iklan" : "🎬 Harian";
-            const times = Array.isArray(v.playTimes) ? v.playTimes.join(", ") : "-";
-            const delBtn = v.isLocalBlob
-              ? '<button type="button" class="saved-video-del-btn" data-del-vid-idx="' + idx + '">Hapus</button>'
-              : "";
-            return (
-              '<div class="saved-video-item">' +
-              '<div class="saved-video-item-info" title="' + escapeHtml(v.title || "") + '">' +
-              "<strong>" + badge + "</strong> • " + escapeHtml(v.title || "Video") + " (" + escapeHtml(times) + ")" +
-              "</div>" +
-              delBtn +
-              "</div>"
-            );
-          })
-          .join("");
-
-        listEl.querySelectorAll("[data-del-vid-idx]").forEach(function (btn) {
-          btn.onclick = async function () {
-            const idx = Number(btn.getAttribute("data-del-vid-idx"));
-            const target = state.config.videos[idx];
-            if (!target) return;
-            if (target.id) {
-              if (state.localVideoBlobUrls[target.id]) {
-                URL.revokeObjectURL(state.localVideoBlobUrls[target.id]);
-                delete state.localVideoBlobUrls[target.id];
-              }
-              await deleteDeviceVideoBlob(target.id);
-            }
-            state.config.videos.splice(idx, 1);
-            const localOnly = state.config.videos.filter(function (item) { return item && item.isLocalBlob; });
-            localStorage.setItem(STORAGE_KEYS.localVideos, JSON.stringify(localOnly));
-            localStorage.setItem(STORAGE_KEYS.remoteConfig, JSON.stringify(state.config));
-            if (getEl("remoteJsonTextarea")) {
-              getEl("remoteJsonTextarea").value = JSON.stringify(state.config, null, 2);
-            }
-            renderSavedVideosList();
-            broadcastCrossDeviceState();
-          };
-        });
-      }
-
-      function loadSavedLocalState() {
-        const savedTheme = localStorage.getItem(STORAGE_KEYS.themeDark);
-        applyTheme(savedTheme === null ? true : savedTheme === "1");
-
-        const savedText = localStorage.getItem(STORAGE_KEYS.runningText);
-        applyRunningText(savedText || DEFAULT_RUNNING_TEXT);
-
-        const savedColor = localStorage.getItem(STORAGE_KEYS.runningTextColor) || "";
-        applyRunningTextColor(savedColor);
-
-        const savedLeft = localStorage.getItem(STORAGE_KEYS.logoLeft) || "";
-        const savedRight = localStorage.getItem(STORAGE_KEYS.logoRight) || "";
-        applyLogos(savedLeft, savedRight);
-
-        try {
-          const savedLocalVids = JSON.parse(localStorage.getItem(STORAGE_KEYS.localVideos) || "[]");
-          if (Array.isArray(savedLocalVids)) {
-            state.config.videos = savedLocalVids;
-          }
-        } catch (_) {}
-
-        try {
-          const savedCfg = JSON.parse(localStorage.getItem(STORAGE_KEYS.remoteConfig) || "null");
-          if (savedCfg && typeof savedCfg === "object") {
-            applyConfig(savedCfg);
-          }
-        } catch (_) {}
-      }
-
-      function escapeHtml(str) {
-        return String(str == null ? "" : str)
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
-      }
-
-      function getStatusBadgeClass(statusText) {
-        const s = String(statusText || "").toUpperCase();
-        if (s.includes("BERANGKAT") || s.includes("DEPART") || s.includes("SELESAI") || s.includes("ON TIME")) {
-          return "status-ok";
-        }
-        if (s.includes("DELAY") || s.includes("TUNDA") || s.includes("BATAL") || s.includes("CANCEL")) {
-          return "status-warn";
-        }
-        if (s.includes("BOARDING") || s.includes("DEBARKASI") || s.includes("EMBARKASI") || s.includes("SANDAR")) {
-          return "status-info";
-        }
-        if (s.includes("PERSIAPAN") || s.includes("PREP") || s.includes("CHECK")) {
-          return "status-prep";
-        }
-        return "status-neutral";
-      }
-
-      function renderScheduleTable() {
-        const tbody = getEl("scheduleTableBody");
-        const badge = getEl("slidePageBadge");
-        if (!tbody) return;
-
-        state.pageSize = computeOptimalPageSize();
-        const rows = state.rows || [];
-        const totalPages = Math.max(1, Math.ceil(rows.length / state.pageSize));
-        if (state.currentPage >= totalPages) state.currentPage = 0;
-
-        if (getEl("statTableCount")) {
-          getEl("statTableCount").textContent = String(rows.length);
-        }
-        if (getEl("statActiveCount")) {
-          const activeCount = rows.filter(function (r) {
-            const st = String(r.status || "").toUpperCase();
-            return st && !st.includes("SELESAI") && !st.includes("BERANGKAT") && !st.includes("BATAL");
-          }).length;
-          getEl("statActiveCount").textContent = String(activeCount);
-        }
-
-        if (!rows.length) {
-          tbody.innerHTML = "";
-          if (badge) badge.classList.remove("visible");
-          return;
-        }
-
-        const startIdx = state.currentPage * state.pageSize;
-        const pageRows = rows.slice(startIdx, startIdx + state.pageSize);
-
-        tbody.classList.remove("slide-animate");
-        void tbody.offsetWidth;
-        tbody.classList.add("slide-animate");
-
-        tbody.innerHTML = pageRows
-          .map(function (r) {
-            const badgeCls = getStatusBadgeClass(r.status);
-            return (
-              "<tr>" +
-              '<td data-label="Nama Kapal"><span class="ship-name">' + escapeHtml(r.shipName || "-") + "</span></td>" +
-              '<td data-label="Destinasi">' + escapeHtml(r.destination || "-") + "</td>" +
-              '<td data-label="EST. Datang">' + escapeHtml(r.estArrival || "-") + "</td>" +
-              '<td data-label="EST. Berangkat">' + escapeHtml(r.estDeparture || "-") + "</td>" +
-              '<td data-label="Gate / Line"><span class="gate-pill">' + escapeHtml(r.gate || "-") + "</span></td>" +
-              '<td data-label="Status"><span class="status-badge ' + badgeCls + '">' + escapeHtml(r.status || "TERJADWAL") + "</span></td>" +
-              "</tr>"
-            );
-          })
-          .join("");
-
-        if (badge) {
-          if (totalPages > 1) {
-            badge.textContent = "Halaman " + (state.currentPage + 1) + " / " + totalPages;
-            badge.classList.add("visible");
-          } else {
-            badge.classList.remove("visible");
-          }
+        if (masterChanged) {
+          state.lastRowsHash = "";
+          loadMasterSchedule();
         }
       }
 
       function normalizeGoogleSheetCsvUrl(rawUrl) {
         const clean = String(rawUrl || "").trim();
         if (!clean) return "";
-        if (clean.includes("output=csv") || clean.includes("format=csv")) return clean;
         const idMatch = clean.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
         const gidMatch = clean.match(/[?&#]gid=(\d+)/);
+        if (clean.includes("/pub?") && (clean.includes("output=csv") || clean.includes("format=csv"))) {
+          return clean;
+        }
         if (idMatch) {
           return (
             "https://docs.google.com/spreadsheets/d/" +
             idMatch[1] +
-            "/export?format=csv" +
+            "/gviz/tq?tqx=out:csv" +
             (gidMatch ? "&gid=" + gidMatch[1] : "")
           );
         }
         if (/^[a-zA-Z0-9-_]{25,}$/.test(clean)) {
-          return "https://docs.google.com/spreadsheets/d/" + clean + "/export?format=csv";
+          return "https://docs.google.com/spreadsheets/d/" + clean + "/gviz/tq?tqx=out:csv";
         }
         return clean;
       }
@@ -1953,12 +1813,27 @@
 
       function parseCsvRows(csvText) {
         const lines = String(csvText || "")
+          .replace(/^\uFEFF/, "")
           .replace(/\r\n/g, "\n")
           .split("\n")
           .filter(function (l) { return l.trim().length > 0; });
         if (lines.length < 2) return [];
         const delimiter = lines[0].split(";").length > lines[0].split(",").length ? ";" : ",";
-        const headers = parseCsvLine(lines[0], delimiter).map(function (h) { return h.toLowerCase(); });
+
+        let headerRowIdx = 0;
+        const headerKeywords = ["kapal", "vessel", "ship", "tujuan", "destinasi", "berangkat", "datang", "status", "gate"];
+        for (let r = 0; r < Math.min(6, lines.length); r++) {
+          const cells = parseCsvLine(lines[r], delimiter).map(function (c) { return c.toLowerCase(); });
+          const matchCount = cells.filter(function (c) {
+            return headerKeywords.some(function (kw) { return c.includes(kw); });
+          }).length;
+          if (matchCount >= 2) {
+            headerRowIdx = r;
+            break;
+          }
+        }
+
+        const headers = parseCsvLine(lines[headerRowIdx], delimiter).map(function (h) { return h.toLowerCase().trim(); });
 
         function findCol(keywords, fallbackIdx) {
           const idx = headers.findIndex(function (h) {
@@ -1967,27 +1842,231 @@
           return idx !== -1 ? idx : fallbackIdx;
         }
 
-        const iShip = findCol(["kapal", "vessel", "ship", "nama"], 0);
-        const iDest = findCol(["tujuan", "destinasi", "rute", "route", "port"], 1);
-        const iArr = findCol(["datang", "arrival", "eta", "tiba"], 2);
-        const iDep = findCol(["berangkat", "departure", "etd", "jadwal"], 3);
-        const iGate = findCol(["gate", "dermaga", "line", "pintu"], 4);
-        const iStat = findCol(["status", "ket", "remark"], 5);
+        const hasNoCol = headers[0] === "no" || headers[0] === "no." || headers[0] === "nomor";
+        const offset = hasNoCol ? 1 : 0;
+
+        const iShip = findCol(["nama kapal", "kapal", "vessel", "ship"], 0 + offset);
+        const iDest = findCol(["destinasi", "tujuan", "rute", "route", "port"], 1 + offset);
+        const iArr = findCol(["datang", "arrival", "eta", "tiba"], 2 + offset);
+        const iDep = findCol(["berangkat", "departure", "etd", "jadwal"], 3 + offset);
+        const iGate = findCol(["gate", "dermaga", "line", "pintu"], 4 + offset);
+        const iStat = findCol(["status", "ket", "remark"], 5 + offset);
+
+        const skipWords = [
+          "nama kapal", "vessel", "total", "jumlah", "catatan", "keterangan",
+          "note", "melayani sepenuh hati", "pelabuhan dumai", "rekap", "grand total"
+        ];
 
         return lines
-          .slice(1)
+          .slice(headerRowIdx + 1)
           .map(function (line) {
             const cols = parseCsvLine(line, delimiter);
+            const shipName = String(cols[iShip] || "").trim();
+            const destination = String(cols[iDest] || "").trim();
+            const estArrival = String(cols[iArr] || "").trim();
+            const estDeparture = String(cols[iDep] || "").trim();
+            const gate = String(cols[iGate] || "").trim();
+            const status = String(cols[iStat] || "").trim();
+
             return {
-              shipName: cols[iShip] || "",
-              destination: cols[iDest] || "",
-              estArrival: cols[iArr] || "-",
-              estDeparture: cols[iDep] || "-",
-              gate: cols[iGate] || "-",
-              status: cols[iStat] || "TERJADWAL"
+              shipName: shipName,
+              destination: destination,
+              estArrival: estArrival || "-",
+              estDeparture: estDeparture || "-",
+              gate: gate || "-",
+              status: status || "TERJADWAL"
             };
           })
-          .filter(function (r) { return r.shipName && r.shipName !== "-"; });
+          .filter(function (r) {
+            const nameLow = r.shipName.toLowerCase();
+            if (!r.shipName || r.shipName === "-" || /^\d+$/.test(r.shipName)) return false;
+            if (skipWords.some(function (w) { return nameLow === w || nameLow.startsWith(w + ":") || nameLow.startsWith(w + " "); })) {
+              return false;
+            }
+            const hasScheduleDetail =
+              (r.destination && r.destination !== "-") ||
+              (r.estArrival && r.estArrival !== "-") ||
+              (r.estDeparture && r.estDeparture !== "-");
+            return Boolean(hasScheduleDetail);
+          });
+      }
+
+      function loadSavedLocalState() {
+        const savedTheme = localStorage.getItem(STORAGE_KEYS.themeDark);
+        if (savedTheme !== null) {
+          applyTheme(savedTheme === "1");
+        } else {
+          applyTheme(true);
+        }
+
+        const savedText = localStorage.getItem(STORAGE_KEYS.runningText);
+        applyRunningText(savedText || DEFAULT_RUNNING_TEXT);
+
+        const savedTextColor = localStorage.getItem(STORAGE_KEYS.runningTextColor);
+        applyRunningTextColor(savedTextColor || "");
+
+        const savedLeftLogo = localStorage.getItem(STORAGE_KEYS.logoLeft) || "";
+        const savedRightLogo = localStorage.getItem(STORAGE_KEYS.logoRight) || "";
+        applyLogos(savedLeftLogo, savedRightLogo);
+
+        let localVideos = [];
+        try {
+          const parsedLocal = JSON.parse(localStorage.getItem(STORAGE_KEYS.localVideos) || "[]");
+          if (Array.isArray(parsedLocal)) localVideos = parsedLocal;
+        } catch (_) {}
+
+        try {
+          const savedCfg = JSON.parse(localStorage.getItem(STORAGE_KEYS.remoteConfig) || "null");
+          if (savedCfg && typeof savedCfg === "object") {
+            applyConfig(savedCfg);
+          }
+        } catch (_) {}
+
+        const existingIds = {};
+        (state.config.videos || []).forEach(function (v) {
+          if (v && v.id) existingIds[v.id] = true;
+        });
+        localVideos.forEach(function (v) {
+          if (v && v.id && !existingIds[v.id]) {
+            state.config.videos.push(v);
+          }
+        });
+      }
+
+      function renderSavedVideosList() {
+        const listEl = getEl("remoteSavedVideoList");
+        if (!listEl) return;
+        const videos = state.config.videos || [];
+        if (!videos.length) {
+          listEl.innerHTML = "";
+          return;
+        }
+        listEl.innerHTML = videos
+          .map(function (v, idx) {
+            const catLabel = v.category === "ad" ? "📺 Iklan" : "🎬 Harian";
+            const timesLabel = Array.isArray(v.playTimes) ? v.playTimes.join(", ") : "";
+            const safeTitle = String(v.title || "Video " + (idx + 1))
+              .replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;");
+            return (
+              '<div class="saved-video-item">' +
+                '<div class="saved-video-item-info">' +
+                  "<strong>" + catLabel + "</strong> • " + safeTitle +
+                  (timesLabel ? " <span style=\"color:var(--text-muted)\">(" + timesLabel + ")</span>" : "") +
+                "</div>" +
+                '<button type="button" class="saved-video-del-btn" data-vid-idx="' + idx + '">Hapus</button>' +
+              "</div>"
+            );
+          })
+          .join("");
+
+        listEl.querySelectorAll(".saved-video-del-btn").forEach(function (btn) {
+          btn.onclick = async function () {
+            const idx = Number(btn.getAttribute("data-vid-idx"));
+            const removed = state.config.videos.splice(idx, 1)[0];
+            if (removed && removed.id) {
+              await deleteDeviceVideoBlob(removed.id);
+              if (state.localVideoBlobUrls[removed.id]) {
+                URL.revokeObjectURL(state.localVideoBlobUrls[removed.id]);
+                delete state.localVideoBlobUrls[removed.id];
+              }
+            }
+            const localOnly = state.config.videos.filter(function (item) {
+              return item && item.isLocalBlob;
+            });
+            localStorage.setItem(STORAGE_KEYS.localVideos, JSON.stringify(localOnly));
+            localStorage.setItem(STORAGE_KEYS.remoteConfig, JSON.stringify(state.config));
+            if (getEl("remoteJsonTextarea")) {
+              getEl("remoteJsonTextarea").value = JSON.stringify(state.config, null, 2);
+            }
+            renderSavedVideosList();
+            broadcastCrossDeviceState();
+          };
+        });
+      }
+
+      function getStatusBadgeClass(statusText) {
+        const s = String(statusText || "").toUpperCase();
+        if (s.includes("BERANGKAT") || s.includes("DEPART") || s.includes("SELESAI")) return "status-neutral";
+        if (s.includes("BOARDING") || s.includes("NAIK") || s.includes("DEBARKASI") || s.includes("SANDAR") || s.includes("TIBA")) return "status-ok";
+        if (s.includes("TUNDA") || s.includes("DELAY") || s.includes("BATAL") || s.includes("CANCEL") || s.includes("TUTUP")) return "status-warn";
+        if (s.includes("PERSIAPAN") || s.includes("CHECK") || s.includes("PROSES")) return "status-prep";
+        return "status-info";
+      }
+
+      function renderScheduleTable() {
+        const tbody = getEl("scheduleTableBody");
+        const pageBadge = getEl("slidePageBadge");
+        if (!tbody) return;
+
+        state.pageSize = computeOptimalPageSize();
+        const totalRows = state.rows.length;
+
+        const activeCount = state.rows.filter(function (r) {
+          const s = String(r.status || "").toUpperCase();
+          return (
+            s.includes("DEBARKASI") ||
+            s.includes("BOARDING") ||
+            s.includes("NAIK") ||
+            s.includes("SANDAR") ||
+            s.includes("PROSES") ||
+            s.includes("CHECK")
+          );
+        }).length;
+
+        if (getEl("statTableCount")) getEl("statTableCount").textContent = String(totalRows);
+        if (getEl("statActiveCount")) getEl("statActiveCount").textContent = String(activeCount);
+
+        if (!totalRows) {
+          tbody.innerHTML = "";
+          if (pageBadge) pageBadge.classList.remove("visible");
+          return;
+        }
+
+        const totalPages = Math.max(1, Math.ceil(totalRows / state.pageSize));
+        if (state.currentPage >= totalPages) {
+          state.currentPage = 0;
+        }
+
+        const startIdx = state.currentPage * state.pageSize;
+        const pageRows = state.rows.slice(startIdx, startIdx + state.pageSize);
+
+        const esc = function (val) {
+          return String(val || "-")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+        };
+
+        tbody.classList.remove("slide-animate");
+        void tbody.offsetWidth;
+        tbody.classList.add("slide-animate");
+
+        tbody.innerHTML = pageRows
+          .map(function (row) {
+            const badgeCls = getStatusBadgeClass(row.status);
+            return (
+              "<tr>" +
+                "<td data-label=\"Nama Kapal\"><span class=\"ship-name\">" + esc(row.shipName) + "</span></td>" +
+                "<td data-label=\"Destinasi\">" + esc(row.destination) + "</td>" +
+                "<td data-label=\"EST. Datang\">" + esc(row.estArrival) + "</td>" +
+                "<td data-label=\"EST. Berangkat\">" + esc(row.estDeparture) + "</td>" +
+                "<td data-label=\"Gate / Line\"><span class=\"gate-pill\">" + esc(row.gate) + "</span></td>" +
+                "<td data-label=\"Status Keberangkatan\"><span class=\"status-badge " + badgeCls + "\">" + esc(row.status) + "</span></td>" +
+              "</tr>"
+            );
+          })
+          .join("");
+
+        if (pageBadge) {
+          if (totalPages > 1) {
+            pageBadge.textContent = "Halaman " + (state.currentPage + 1) + " / " + totalPages;
+            pageBadge.classList.add("visible");
+          } else {
+            pageBadge.classList.remove("visible");
+          }
+        }
       }
 
       async function loadMasterSchedule() {
@@ -2558,6 +2637,34 @@
         };
 
         // Modal Data Master
+        function buildDeviceSyncUrl() {
+          const base = window.location.origin + window.location.pathname;
+          const params = new URLSearchParams();
+          const srcType = getEl("masterSourceType")
+            ? getEl("masterSourceType").value
+            : (localStorage.getItem(STORAGE_KEYS.sourceType) || "gsheet");
+          const sheetVal = getEl("masterSheetInput")
+            ? getEl("masterSheetInput").value.trim()
+            : (localStorage.getItem(STORAGE_KEYS.sheetUrl) || "");
+          const ptosrVal = getEl("ptosrEndpointInput")
+            ? getEl("ptosrEndpointInput").value.trim()
+            : (localStorage.getItem(STORAGE_KEYS.ptosrUrl) || "");
+          const remoteVal = localStorage.getItem(STORAGE_KEYS.remoteUrl) || "";
+
+          if (srcType) params.set("sourceType", srcType);
+          if (sheetVal) params.set("sheetUrl", sheetVal);
+          if (srcType === "ptosr" && ptosrVal) params.set("ptosrUrl", ptosrVal);
+          if (remoteVal) params.set("remoteConfig", remoteVal);
+
+          const qs = params.toString();
+          return qs ? base + "?" + qs : base;
+        }
+
+        function refreshSyncShareLinkPreview() {
+          const input = getEl("syncDeviceShareLink");
+          if (input) input.value = buildDeviceSyncUrl();
+        }
+
         getEl("openMasterDataModalBtn").onclick = function () {
           const srcType = localStorage.getItem(STORAGE_KEYS.sourceType) || "gsheet";
           getEl("masterSourceType").value = srcType;
@@ -2566,12 +2673,28 @@
             localStorage.getItem(STORAGE_KEYS.ptosrUrl) || "https://ptosr.pelindo.co.id/ScheduleBoard";
           getEl("gsheetMasterFields").style.display = srcType === "gsheet" ? "block" : "none";
           getEl("ptosrMasterFields").style.display = srcType === "ptosr" ? "block" : "none";
+          refreshSyncShareLinkPreview();
           getEl("masterDataModal").classList.add("open");
         };
         getEl("masterSourceType").onchange = function (e) {
           const val = e.target.value;
           getEl("gsheetMasterFields").style.display = val === "gsheet" ? "block" : "none";
           getEl("ptosrMasterFields").style.display = val === "ptosr" ? "block" : "none";
+          refreshSyncShareLinkPreview();
+        };
+        getEl("masterSheetInput").oninput = refreshSyncShareLinkPreview;
+        getEl("ptosrEndpointInput").oninput = refreshSyncShareLinkPreview;
+        getEl("copySyncShareLinkBtn").onclick = function () {
+          const link = buildDeviceSyncUrl();
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(link).catch(function () {});
+          } else if (getEl("syncDeviceShareLink")) {
+            getEl("syncDeviceShareLink").select();
+            document.execCommand("copy");
+          }
+          if (getEl("copySyncShareHint")) {
+            getEl("copySyncShareHint").textContent = "✅ Link sinkron berhasil disalin! Buka link ini di perangkat TV/HP/tablet lain.";
+          }
         };
         getEl("closeMasterDataModalBtn").onclick = function () {
           getEl("masterDataModal").classList.remove("open");
@@ -2782,12 +2905,20 @@
         const params = new URLSearchParams(window.location.search);
         const paramRemote = params.get("remoteConfig");
         const paramSheet = params.get("sheetUrl");
+        const paramSourceType = params.get("sourceType");
+        const paramPtosr = params.get("ptosrUrl");
         if (paramRemote) {
           localStorage.setItem(STORAGE_KEYS.remoteUrl, paramRemote.trim());
+        }
+        if (paramSourceType === "gsheet" || paramSourceType === "ptosr") {
+          localStorage.setItem(STORAGE_KEYS.sourceType, paramSourceType);
         }
         if (paramSheet) {
           localStorage.setItem(STORAGE_KEYS.sourceType, "gsheet");
           localStorage.setItem(STORAGE_KEYS.sheetUrl, paramSheet.trim());
+        }
+        if (paramPtosr) {
+          localStorage.setItem(STORAGE_KEYS.ptosrUrl, paramPtosr.trim());
         }
 
         loadSavedLocalState();
@@ -2821,7 +2952,7 @@
             state.currentPage = (state.currentPage + 1) % totalPages;
             renderScheduleTable();
           }
-        }, 8000);
+        }, 5000);
       }
 
       initApp();
