@@ -355,13 +355,24 @@
       --ticker-start: var(--ticker-start-px, 100%);
       --ticker-end: var(--ticker-end-px, -100%);
       display: inline-block;
+      width: max-content;
+      min-width: max-content;
       white-space: nowrap;
       font-family: 'Roboto', sans-serif;
       text-transform: uppercase;
       color: var(--running-text-color, var(--text-main));
       will-change: transform;
-      transform: translateX(var(--ticker-start, 100%));
+      transform: translate3d(var(--ticker-start, 100%), 0, 0);
       animation: inlineTickerScroll var(--ticker-duration, 24s) linear infinite;
+    }
+
+    .inline-ticker-wrap:hover .inline-ticker-text {
+      animation-play-state: paused;
+    }
+
+    @keyframes inlineTickerScroll {
+      0% { transform: translate3d(var(--ticker-start, 100%), 0, 0); }
+      100% { transform: translate3d(var(--ticker-end, -100%), 0, 0); }
     }
 
     .inline-ticker-wrap:hover .inline-ticker-text {
@@ -1373,6 +1384,27 @@
         localVideos: "dumai_local_videos_v2"
       };
 
+      const crossDeviceChannel =
+        typeof BroadcastChannel !== "undefined"
+          ? new BroadcastChannel("dumai_schedule_board_sync_v2")
+          : null;
+
+      function broadcastCrossDeviceState() {
+        if (!crossDeviceChannel) return;
+        try {
+          crossDeviceChannel.postMessage({
+            type: "CONFIG_SYNC",
+            master: {
+              sourceType: localStorage.getItem(STORAGE_KEYS.sourceType) || "gsheet",
+              sheetUrl: localStorage.getItem(STORAGE_KEYS.sheetUrl) || "",
+              ptosrUrl: localStorage.getItem(STORAGE_KEYS.ptosrUrl) || "",
+              remoteUrl: localStorage.getItem(STORAGE_KEYS.remoteUrl) || ""
+            },
+            config: state.config
+          });
+        } catch (_) {}
+      }
+
       const DEFAULT_RUNNING_TEXT =
         "SELAMAT DATANG DI MELAYANI SEPENUH HATI • HARAP TIBA 60 MENIT SEBELUM JADWAL KEBERANGKATAN";
 
@@ -1578,91 +1610,101 @@
         const marquee = getEl("inlineTickerMarquee");
         if (!el || !marquee) return;
 
-        const containerWidth = marquee.clientWidth || 0;
-        const textWidth = el.scrollWidth || el.getBoundingClientRect().width || 0;
-        const startPx = containerWidth > 0 ? containerWidth : 0;
-        const endPx = textWidth > 0 ? -textWidth : -containerWidth;
+        requestAnimationFrame(function () {
+          const containerWidth = Math.ceil(marquee.getBoundingClientRect().width || marquee.clientWidth || 0);
+          const rectWidth = Math.ceil(el.getBoundingClientRect().width || 0);
+          const textWidth = Math.max(Math.ceil(el.scrollWidth || 0), rectWidth);
 
-        el.style.setProperty("--ticker-start-px", startPx + "px");
-        el.style.setProperty("--ticker-end-px", endPx + "px");
-        el.style.setProperty("--ticker-start", startPx + "px");
-        el.style.setProperty("--ticker-end", endPx + "px");
+          const startPx = containerWidth > 0 ? containerWidth : 0;
+          const endPx = textWidth > 0 ? -(textWidth + 24) : -containerWidth;
 
-        const totalDistance = Math.max(400, startPx + Math.abs(endPx));
-        const speedPxPerSec = 58;
-        const dur = Math.max(20, Math.min(130, Math.round(totalDistance / speedPxPerSec)));
-        el.style.setProperty("--ticker-duration", dur + "s");
+          el.style.setProperty("--ticker-start-px", startPx + "px");
+          el.style.setProperty("--ticker-end-px", endPx + "px");
+          el.style.setProperty("--ticker-start", startPx + "px");
+          el.style.setProperty("--ticker-end", endPx + "px");
 
-        el.style.animation = "none";
-        void el.offsetWidth;
-        el.style.animation = "";
+          const totalDistance = Math.max(400, startPx + Math.abs(endPx));
+          const speedPxPerSec = 58;
+          const dur = Math.max(20, Math.min(160, Math.round(totalDistance / speedPxPerSec)));
+          el.style.setProperty("--ticker-duration", dur + "s");
+
+          el.style.animation = "none";
+          void el.offsetWidth;
+          el.style.animation = "";
+        });
       }
 
-      function normalizeCssColor(rawColor) {
-        const trimmed = String(rawColor || "").trim();
-        if (!trimmed) return "";
-        const testEl = document.createElement("span");
-        testEl.style.color = "";
-        testEl.style.color = trimmed;
-        return testEl.style.color ? trimmed : "";
+      function normalizeCssColor(val) {
+        const clean = String(val || "").trim();
+        if (!clean) return "";
+        const probe = document.createElement("span");
+        probe.style.color = "";
+        probe.style.color = clean;
+        return probe.style.color ? clean : "";
       }
 
       function syncRunningTextColorControls(colorVal) {
         const picker = getEl("remoteRunningTextColorPicker");
         const input = getEl("remoteRunningTextColorInput");
-        if (input) {
-          input.value = colorVal || "";
+        const valid = normalizeCssColor(colorVal);
+        if (input && document.activeElement !== input) {
+          input.value = valid;
         }
-        if (picker) {
-          if (/^#[0-9a-fA-F]{6}$/.test(colorVal || "")) {
-            picker.value = colorVal;
-          } else if (/^#[0-9a-fA-F]{3}$/.test(colorVal || "")) {
-            const c = colorVal;
-            picker.value = "#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3];
-          }
+        if (picker && /^#[0-9a-fA-F]{6}$/.test(valid)) {
+          picker.value = valid;
         }
       }
 
       function applyRunningTextColor(colorVal) {
-        const validColor = normalizeCssColor(colorVal);
-        state.config.runningTextColor = validColor;
+        const valid = normalizeCssColor(colorVal);
+        state.config.runningTextColor = valid;
         const el = getEl("inlineTickerText");
         if (el) {
-          if (validColor) {
-            el.style.setProperty("--running-text-color", validColor);
-            el.style.setProperty("color", validColor, "important");
+          if (valid) {
+            el.style.setProperty("--running-text-color", valid);
+            el.style.color = valid;
           } else {
             el.style.removeProperty("--running-text-color");
             el.style.removeProperty("color");
           }
         }
-        localStorage.setItem(STORAGE_KEYS.runningTextColor, validColor);
-        syncRunningTextColorControls(validColor);
+        localStorage.setItem(STORAGE_KEYS.runningTextColor, valid);
+        syncRunningTextColorControls(valid);
       }
 
       function applyLogos(leftUrl, rightUrl) {
-        state.config.logoLeftUrl = leftUrl || "";
-        state.config.logoRightUrl = rightUrl || "";
-
+        state.config.logoLeftUrl = String(leftUrl || "").trim();
+        state.config.logoRightUrl = String(rightUrl || "").trim();
         const leftSlot = getEl("headerLogoLeft");
         const rightSlot = getEl("headerLogoRight");
         if (leftSlot) {
           leftSlot.innerHTML = state.config.logoLeftUrl
-            ? '<img src="' + state.config.logoLeftUrl + '" alt="Logo Kiri" />'
+            ? '<img src="' + state.config.logoLeftUrl.replace(/"/g, "&quot;") + '" alt="Logo Kiri" />'
             : "";
         }
         if (rightSlot) {
           rightSlot.innerHTML = state.config.logoRightUrl
-            ? '<img src="' + state.config.logoRightUrl + '" alt="Logo Kanan" />'
+            ? '<img src="' + state.config.logoRightUrl.replace(/"/g, "&quot;") + '" alt="Logo Kanan" />'
             : "";
         }
         localStorage.setItem(STORAGE_KEYS.logoLeft, state.config.logoLeftUrl);
         localStorage.setItem(STORAGE_KEYS.logoRight, state.config.logoRightUrl);
       }
 
+      function fileToLogoDataUrl(file) {
+        return new Promise(function (resolve, reject) {
+          const reader = new FileReader();
+          reader.onload = function () { resolve(reader.result); };
+          reader.onerror = function (err) { reject(err); };
+          reader.readAsDataURL(file);
+        });
+      }
+
       function applyConfig(cfg) {
         if (!cfg || typeof cfg !== "object") return;
-        if (typeof cfg.themeDark === "boolean") applyTheme(cfg.themeDark);
+        if (typeof cfg.themeDark === "boolean") {
+          applyTheme(cfg.themeDark);
+        }
         if (typeof cfg.runningText === "string" && cfg.runningText.trim()) {
           applyRunningText(cfg.runningText);
         }
@@ -1676,83 +1718,12 @@
           );
         }
         if (Array.isArray(cfg.videos)) {
-          const localOnlyVideos = (state.config.videos || []).filter(function (v) {
-            return v && v.isLocalBlob;
-          });
-          const remoteVideos = cfg.videos.filter(function (v) {
-            return v && !v.isLocalBlob;
-          });
-          state.config.videos = remoteVideos.concat(localOnlyVideos);
-          localStorage.setItem(STORAGE_KEYS.localVideos, JSON.stringify(state.config.videos));
+          const localOnly = (state.config.videos || []).filter(function (v) { return v && v.isLocalBlob; });
+          const remoteVids = cfg.videos.filter(function (v) { return v && !v.isLocalBlob; });
+          state.config.videos = localOnly.concat(remoteVids);
+          remoteVids.forEach(function (v) { preCacheRemoteVideoInBackground(v); });
         }
-        broadcastCrossDeviceState();
-      }
-
-      const crossDeviceChannel =
-        typeof BroadcastChannel !== "undefined"
-          ? new BroadcastChannel("dumai_tv_realtime_sync_v2")
-          : null;
-
-      function broadcastCrossDeviceState() {
-        const payload = {
-          type: "CONFIG_SYNC",
-          ts: Date.now(),
-          config: {
-            themeDark: state.config.themeDark,
-            runningText: state.config.runningText,
-            runningTextColor: state.config.runningTextColor,
-            logoLeftUrl: state.config.logoLeftUrl,
-            logoRightUrl: state.config.logoRightUrl,
-            videos: state.config.videos
-          },
-          master: {
-            sourceType: localStorage.getItem(STORAGE_KEYS.sourceType) || "gsheet",
-            sheetUrl: localStorage.getItem(STORAGE_KEYS.sheetUrl) || "",
-            ptosrUrl: localStorage.getItem(STORAGE_KEYS.ptosrUrl) || "",
-            remoteUrl: localStorage.getItem(STORAGE_KEYS.remoteUrl) || ""
-          }
-        };
-        try {
-          if (crossDeviceChannel) crossDeviceChannel.postMessage(payload);
-        } catch (_) {}
-      }
-
-      function showAutoUpdateToast(message) {
-        const toast = getEl("autoUpdateToast");
-        if (!toast) return;
-        toast.textContent = message;
-        toast.classList.add("visible");
-        clearTimeout(toast._hideTimer);
-        toast._hideTimer = setTimeout(function () {
-          toast.classList.remove("visible");
-        }, 3200);
-      }
-
-      async function checkAppSelfUpdate() {
-        try {
-          if (!window.location || window.location.protocol === "file:" || window.location.protocol === "blob:") {
-            return;
-          }
-          const pageUrl = window.location.href.split("#")[0];
-          const sep = pageUrl.indexOf("?") === -1 ? "?" : "&";
-          const res = await fetch(pageUrl + sep + "_ver=" + Date.now(), { cache: "no-store" });
-          if (!res.ok) return;
-          const htmlText = await res.text();
-          if (!htmlText || htmlText.length < 500) return;
-
-          const fingerprint = htmlText.length + "_" + htmlText.slice(0, 200) + "_" + htmlText.slice(-200);
-          if (!state.lastAppFingerprint) {
-            state.lastAppFingerprint = fingerprint;
-            return;
-          }
-          if (fingerprint !== state.lastAppFingerprint && !state.videoPlaying) {
-            state.lastAppFingerprint = fingerprint;
-            showAutoUpdateToast("🔄 Pembaruan aplikasi terdeteksi, menyinkronkan layar...");
-            setTimeout(function () {
-              window.location.reload();
-            }, 1400);
-          }
-        } catch (_) {}
+        localStorage.setItem(STORAGE_KEYS.remoteConfig, JSON.stringify(state.config));
       }
 
       function loadSavedLocalState() {
@@ -1762,92 +1733,48 @@
         const savedText = localStorage.getItem(STORAGE_KEYS.runningText);
         applyRunningText(savedText || DEFAULT_RUNNING_TEXT);
 
-        const savedTextColor = localStorage.getItem(STORAGE_KEYS.runningTextColor) || "";
-        applyRunningTextColor(savedTextColor);
+        const savedColor = localStorage.getItem(STORAGE_KEYS.runningTextColor) || "";
+        applyRunningTextColor(savedColor);
 
         const savedLeft = localStorage.getItem(STORAGE_KEYS.logoLeft) || "";
         const savedRight = localStorage.getItem(STORAGE_KEYS.logoRight) || "";
         applyLogos(savedLeft, savedRight);
 
         try {
-          const savedVideos = JSON.parse(localStorage.getItem(STORAGE_KEYS.localVideos) || "[]");
-          if (Array.isArray(savedVideos)) {
-            state.config.videos = savedVideos;
+          const savedLocalVids = JSON.parse(localStorage.getItem(STORAGE_KEYS.localVideos) || "[]");
+          if (Array.isArray(savedLocalVids)) {
+            state.config.videos = savedLocalVids;
           }
-        } catch (err) {
-          console.warn("Gagal membaca jadwal video tersimpan:", err);
-        }
+        } catch (_) {}
+
+        try {
+          const savedCfg = JSON.parse(localStorage.getItem(STORAGE_KEYS.remoteConfig) || "null");
+          if (savedCfg && typeof savedCfg === "object") {
+            applyConfig(savedCfg);
+          }
+        } catch (_) {}
       }
 
-      /* ============================================================
-         PARSING GOOGLE SHEETS CSV & RENDER TABEL JADWAL KAPAL
-         ============================================================ */
-      function buildGoogleSheetCsvUrl(rawInput) {
-        const input = String(rawInput || "").trim();
-        if (!input) return "";
-        if (input.indexOf("output=csv") !== -1 || input.indexOf("format=csv") !== -1) {
-          return input;
-        }
-        const match = input.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-        const gidMatch = input.match(/gid=([0-9]+)/);
-        const gid = gidMatch ? gidMatch[1] : "0";
-        if (match && match[1]) {
-          return "https://docs.google.com/spreadsheets/d/" + match[1] + "/export?format=csv&gid=" + gid;
-        }
-        if (/^[a-zA-Z0-9-_]{20,}$/.test(input)) {
-          return "https://docs.google.com/spreadsheets/d/" + input + "/export?format=csv&gid=0";
-        }
-        return input;
-      }
-
-      function parseCsvRows(csvText) {
-        const rows = [];
-        let row = [];
-        let field = "";
-        let inQuotes = false;
-
-        for (let i = 0; i < csvText.length; i++) {
-          const ch = csvText[i];
-          const next = csvText[i + 1];
-          if (ch === '"') {
-            if (inQuotes && next === '"') {
-              field += '"';
-              i++;
-            } else {
-              inQuotes = !inQuotes;
-            }
-          } else if (ch === "," && !inQuotes) {
-            row.push(field.trim());
-            field = "";
-          } else if ((ch === "\n" || ch === "\r") && !inQuotes) {
-            if (ch === "\r" && next === "\n") i++;
-            row.push(field.trim());
-            if (row.some((cell) => cell !== "")) rows.push(row);
-            row = [];
-            field = "";
-          } else {
-            field += ch;
-          }
-        }
-        if (field.length > 0 || row.length > 0) {
-          row.push(field.trim());
-          if (row.some((cell) => cell !== "")) rows.push(row);
-        }
-        return rows;
+      function escapeHtml(str) {
+        return String(str == null ? "" : str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
       }
 
       function getStatusBadgeClass(statusText) {
         const s = String(statusText || "").toUpperCase();
-        if (s.indexOf("BERANGKAT") !== -1 || s.indexOf("DEPART") !== -1 || s.indexOf("SELESAI") !== -1) {
+        if (s.includes("BERANGKAT") || s.includes("DEPART") || s.includes("SELESAI") || s.includes("ON TIME")) {
           return "status-ok";
         }
-        if (s.indexOf("BOARDING") !== -1 || s.indexOf("DEBARKASI") !== -1 || s.indexOf("SANDAR") !== -1 || s.indexOf("AKTIF") !== -1) {
-          return "status-info";
-        }
-        if (s.indexOf("TUNDA") !== -1 || s.indexOf("DELAY") !== -1 || s.indexOf("BATAL") !== -1 || s.indexOf("TUTUP") !== -1) {
+        if (s.includes("DELAY") || s.includes("TUNDA") || s.includes("BATAL") || s.includes("CANCEL")) {
           return "status-warn";
         }
-        if (s.indexOf("PERSIAPAN") !== -1 || s.indexOf("CHECK") !== -1 || s.indexOf("MENUJU") !== -1) {
+        if (s.includes("BOARDING") || s.includes("DEBARKASI") || s.includes("EMBARKASI") || s.includes("SANDAR")) {
+          return "status-info";
+        }
+        if (s.includes("PERSIAPAN") || s.includes("PREP") || s.includes("CHECK")) {
           return "status-prep";
         }
         return "status-neutral";
@@ -1855,475 +1782,322 @@
 
       function renderScheduleTable() {
         const tbody = getEl("scheduleTableBody");
-        const pageBadge = getEl("slidePageBadge");
+        const badge = getEl("slidePageBadge");
         if (!tbody) return;
 
         state.pageSize = computeOptimalPageSize();
-        const totalRows = state.rows.length;
-        getEl("statTableCount").textContent = String(totalRows);
+        const rows = state.rows || [];
+        const totalPages = Math.max(1, Math.ceil(rows.length / state.pageSize));
+        if (state.currentPage >= totalPages) state.currentPage = 0;
 
-        const activeCount = state.rows.filter(function (r) {
-          const st = String(r.status || "").toUpperCase();
-          return st.indexOf("DEBARKASI") !== -1 || st.indexOf("BOARDING") !== -1 || st.indexOf("SANDAR") !== -1 || st.indexOf("AKTIF") !== -1;
-        }).length;
-        getEl("statActiveCount").textContent = String(activeCount);
+        if (getEl("statTableCount")) {
+          getEl("statTableCount").textContent = String(rows.length);
+        }
+        if (getEl("statActiveCount")) {
+          const activeCount = rows.filter(function (r) {
+            const st = String(r.status || "").toUpperCase();
+            return st && !st.includes("SELESAI") && !st.includes("BERANGKAT") && !st.includes("BATAL");
+          }).length;
+          getEl("statActiveCount").textContent = String(activeCount);
+        }
 
-        if (totalRows === 0) {
+        if (!rows.length) {
           tbody.innerHTML = "";
-          if (pageBadge) pageBadge.classList.remove("visible");
+          if (badge) badge.classList.remove("visible");
           return;
         }
 
-        const totalPages = Math.max(1, Math.ceil(totalRows / state.pageSize));
-        if (state.currentPage >= totalPages) state.currentPage = 0;
-
         const startIdx = state.currentPage * state.pageSize;
-        const pageRows = state.rows.slice(startIdx, startIdx + state.pageSize);
+        const pageRows = rows.slice(startIdx, startIdx + state.pageSize);
 
         tbody.classList.remove("slide-animate");
         void tbody.offsetWidth;
         tbody.classList.add("slide-animate");
 
         tbody.innerHTML = pageRows
-          .map(function (item) {
-            const badgeClass = getStatusBadgeClass(item.status);
+          .map(function (r) {
+            const badgeCls = getStatusBadgeClass(r.status);
             return (
               "<tr>" +
-              '<td data-label="Nama Kapal"><span class="ship-name">' + escapeHtml(item.shipName) + "</span></td>" +
-              '<td data-label="Destinasi">' + escapeHtml(item.destination) + "</td>" +
-              '<td data-label="EST. Datang">' + escapeHtml(item.estArrival) + "</td>" +
-              '<td data-label="EST. Berangkat">' + escapeHtml(item.estDeparture) + "</td>" +
-              '<td data-label="Gate / Line"><span class="gate-pill">' + escapeHtml(item.gateLine) + "</span></td>" +
-              '<td data-label="Status"><span class="status-badge ' + badgeClass + '">' + escapeHtml(item.status) + "</span></td>" +
+              '<td data-label="Nama Kapal"><span class="ship-name">' + escapeHtml(r.shipName || "-") + "</span></td>" +
+              '<td data-label="Destinasi">' + escapeHtml(r.destination || "-") + "</td>" +
+              '<td data-label="EST. Datang">' + escapeHtml(r.estArrival || "-") + "</td>" +
+              '<td data-label="EST. Berangkat">' + escapeHtml(r.estDeparture || "-") + "</td>" +
+              '<td data-label="Gate / Line"><span class="gate-pill">' + escapeHtml(r.gate || "-") + "</span></td>" +
+              '<td data-label="Status"><span class="status-badge ' + badgeCls + '">' + escapeHtml(r.status || "TERJADWAL") + "</span></td>" +
               "</tr>"
             );
           })
           .join("");
 
-        if (pageBadge) {
+        if (badge) {
           if (totalPages > 1) {
-            pageBadge.textContent = "Halaman " + (state.currentPage + 1) + " / " + totalPages;
-            pageBadge.classList.add("visible");
+            badge.textContent = "Halaman " + (state.currentPage + 1) + " / " + totalPages;
+            badge.classList.add("visible");
           } else {
-            pageBadge.classList.remove("visible");
+            badge.classList.remove("visible");
           }
         }
       }
 
-      function escapeHtml(str) {
-        return String(str || "")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
+      function normalizeGoogleSheetCsvUrl(rawUrl) {
+        const clean = String(rawUrl || "").trim();
+        if (!clean) return "";
+        if (clean.includes("output=csv") || clean.includes("format=csv")) return clean;
+        const idMatch = clean.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+        const gidMatch = clean.match(/[?&#]gid=(\d+)/);
+        if (idMatch) {
+          return (
+            "https://docs.google.com/spreadsheets/d/" +
+            idMatch[1] +
+            "/export?format=csv" +
+            (gidMatch ? "&gid=" + gidMatch[1] : "")
+          );
+        }
+        if (/^[a-zA-Z0-9-_]{25,}$/.test(clean)) {
+          return "https://docs.google.com/spreadsheets/d/" + clean + "/export?format=csv";
+        }
+        return clean;
+      }
+
+      function parseCsvLine(line, delimiter) {
+        const out = [];
+        let cur = "";
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') {
+              cur += '"';
+              i++;
+            } else {
+              inQuotes = !inQuotes;
+            }
+          } else if (ch === delimiter && !inQuotes) {
+            out.push(cur.trim());
+            cur = "";
+          } else {
+            cur += ch;
+          }
+        }
+        out.push(cur.trim());
+        return out;
+      }
+
+      function parseCsvRows(csvText) {
+        const lines = String(csvText || "")
+          .replace(/\r\n/g, "\n")
+          .split("\n")
+          .filter(function (l) { return l.trim().length > 0; });
+        if (lines.length < 2) return [];
+        const delimiter = lines[0].split(";").length > lines[0].split(",").length ? ";" : ",";
+        const headers = parseCsvLine(lines[0], delimiter).map(function (h) { return h.toLowerCase(); });
+
+        function findCol(keywords, fallbackIdx) {
+          const idx = headers.findIndex(function (h) {
+            return keywords.some(function (kw) { return h.includes(kw); });
+          });
+          return idx !== -1 ? idx : fallbackIdx;
+        }
+
+        const iShip = findCol(["kapal", "vessel", "ship", "nama"], 0);
+        const iDest = findCol(["tujuan", "destinasi", "rute", "route", "port"], 1);
+        const iArr = findCol(["datang", "arrival", "eta", "tiba"], 2);
+        const iDep = findCol(["berangkat", "departure", "etd", "jadwal"], 3);
+        const iGate = findCol(["gate", "dermaga", "line", "pintu"], 4);
+        const iStat = findCol(["status", "ket", "remark"], 5);
+
+        return lines
+          .slice(1)
+          .map(function (line) {
+            const cols = parseCsvLine(line, delimiter);
+            return {
+              shipName: cols[iShip] || "",
+              destination: cols[iDest] || "",
+              estArrival: cols[iArr] || "-",
+              estDeparture: cols[iDep] || "-",
+              gate: cols[iGate] || "-",
+              status: cols[iStat] || "TERJADWAL"
+            };
+          })
+          .filter(function (r) { return r.shipName && r.shipName !== "-"; });
       }
 
       async function loadMasterSchedule() {
-        const sourceType = localStorage.getItem(STORAGE_KEYS.sourceType) || "gsheet";
-        const rawSheet = localStorage.getItem(STORAGE_KEYS.sheetUrl) || "";
+        const srcType = localStorage.getItem(STORAGE_KEYS.sourceType) || "gsheet";
+        const sheetUrl = localStorage.getItem(STORAGE_KEYS.sheetUrl) || "";
         const ptosrUrl = localStorage.getItem(STORAGE_KEYS.ptosrUrl) || "https://ptosr.pelindo.co.id/ScheduleBoard";
 
         try {
-          if (sourceType === "ptosr") {
+          let newRows = [];
+          if (srcType === "ptosr") {
             const res = await fetch(ptosrUrl, { cache: "no-store" });
             if (!res.ok) throw new Error("HTTP " + res.status);
             const data = await res.json();
-            const list = Array.isArray(data) ? data : (data.data || data.schedules || []);
-            const nextRows = list.map(function (d) {
+            const list = Array.isArray(data) ? data : (data.data || data.rows || []);
+            newRows = list.map(function (item) {
               return {
-                shipName: d.vesselName || d.namaKapal || d.shipName || "-",
-                destination: d.destination || d.tujuan || d.destinasi || "-",
-                estArrival: d.eta || d.estArrival || d.datang || "-",
-                estDeparture: d.etd || d.estDeparture || d.berangkat || "-",
-                gateLine: d.gate || d.dermaga || d.gateLine || "-",
-                status: d.status || "TERJADWAL"
+                shipName: item.vesselName || item.shipName || item.namaKapal || "-",
+                destination: item.destination || item.nextPort || item.tujuan || "-",
+                estArrival: item.eta || item.estArrival || item.estDatang || "-",
+                estDeparture: item.etd || item.estDeparture || item.estBerangkat || "-",
+                gate: item.gate || item.berth || item.dermaga || "-",
+                status: item.status || item.remark || "TERJADWAL"
               };
             });
-            const nextHash = JSON.stringify(nextRows);
-            if (nextHash !== state.lastRowsHash) {
-              state.lastRowsHash = nextHash;
-              state.rows = nextRows;
+          } else {
+            const csvUrl = normalizeGoogleSheetCsvUrl(sheetUrl);
+            if (!csvUrl) {
               renderScheduleTable();
+              return;
             }
-            return;
+            const sep = csvUrl.includes("?") ? "&" : "?";
+            const res = await fetch(csvUrl + sep + "_ts=" + Date.now(), { cache: "no-store" });
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            const csvText = await res.text();
+            newRows = parseCsvRows(csvText);
           }
 
-          if (!rawSheet) {
-            renderScheduleTable();
-            return;
-          }
-
-          const csvUrl = buildGoogleSheetCsvUrl(rawSheet);
-          const sep = csvUrl.indexOf("?") === -1 ? "?" : "&";
-          const res = await fetch(csvUrl + sep + "_ts=" + Date.now(), { cache: "no-store" });
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          const text = await res.text();
-          const parsed = parseCsvRows(text);
-          const nextRows =
-            parsed.length <= 1
-              ? []
-              : parsed.slice(1).map(function (cols) {
-                  return {
-                    shipName: cols[0] || "-",
-                    destination: cols[1] || "-",
-                    estArrival: cols[2] || "-",
-                    estDeparture: cols[3] || "-",
-                    gateLine: cols[4] || "-",
-                    status: cols[5] || "TERJADWAL"
-                  };
-                });
-          const nextHash = JSON.stringify(nextRows);
-          if (nextHash !== state.lastRowsHash) {
-            state.lastRowsHash = nextHash;
-            state.rows = nextRows;
+          const hash = JSON.stringify(newRows);
+          if (hash !== state.lastRowsHash) {
+            state.lastRowsHash = hash;
+            state.rows = newRows;
             renderScheduleTable();
           }
         } catch (err) {
           console.warn("Gagal memuat jadwal master:", err);
+          if (!state.rows.length) renderScheduleTable();
         }
       }
 
-      /* ============================================================
-         SINKRONISASI KONFIGURASI JARAK JAUH (POLLING 5 DETIK + PRE-CACHE)
-         ============================================================ */
-      async function syncRemoteConfig(updateStatusLabel) {
+      async function syncRemoteConfig(showAlertOnError) {
         const remoteUrl = (localStorage.getItem(STORAGE_KEYS.remoteUrl) || "").trim();
         if (!remoteUrl) return;
-
-        const hintEl = getEl("remoteStatusHint");
         try {
-          const sep = remoteUrl.indexOf("?") === -1 ? "?" : "&";
+          const sep = remoteUrl.includes("?") ? "&" : "?";
           const res = await fetch(remoteUrl + sep + "_ts=" + Date.now(), { cache: "no-store" });
           if (!res.ok) throw new Error("HTTP " + res.status);
-          const data = await res.json();
-          const remoteHash = JSON.stringify(data);
-          const hasChanged = state.lastRemoteConfigHash !== "" && state.lastRemoteConfigHash !== remoteHash;
-          state.lastRemoteConfigHash = remoteHash;
-          localStorage.setItem(STORAGE_KEYS.remoteConfig, remoteHash);
-
-          const incomingVideos = Array.isArray(data && data.videos) ? data.videos : [];
-          const newlyAddedVideos = [];
-
-          if (state.knownRemoteVideoIds === null) {
-            state.knownRemoteVideoIds = {};
-            incomingVideos.forEach(function (v) {
-              const key = (v.id || "") + "|" + (v.url || "");
-              state.knownRemoteVideoIds[key] = true;
-            });
-          } else {
-            incomingVideos.forEach(function (v) {
-              const key = (v.id || "") + "|" + (v.url || "");
-              if (!state.knownRemoteVideoIds[key]) {
-                state.knownRemoteVideoIds[key] = true;
-                newlyAddedVideos.push(v);
-              }
-            });
+          const cfg = await res.json();
+          const hash = JSON.stringify(cfg);
+          if (hash !== state.lastRemoteConfigHash) {
+            state.lastRemoteConfigHash = hash;
+            applyConfig(cfg);
           }
-
-          applyConfig(data);
-          incomingVideos.forEach(function (v) {
-            preCacheRemoteVideoInBackground(v);
-          });
-
-          if (hasChanged) {
-            showAutoUpdateToast("✅ Pengaturan layar diperbarui otomatis!");
-          }
-
-          const jsonArea = getEl("remoteJsonTextarea");
-          if (jsonArea && document.activeElement !== jsonArea) {
-            jsonArea.value = JSON.stringify(state.config, null, 2);
-          }
-
-          if (newlyAddedVideos.length > 0) {
-            if (state.videoPlaying) {
-              state.videoQueue = state.videoQueue.concat(newlyAddedVideos);
-            } else {
-              enqueueAndPlayVideos(newlyAddedVideos);
-            }
-          }
-
-          if (updateStatusLabel && hintEl) {
-            hintEl.style.color = "#4ade80";
-            hintEl.textContent = "✅ Terhubung! Sinkron otomatis tiap 3 detik & pre-cache aktif.";
+          const hint = getEl("remoteStatusHint");
+          if (hint) {
+            hint.textContent = "✅ Tersambung otomatis ke server jarak jauh (" + new Date().toLocaleTimeString("id-ID") + ").";
           }
         } catch (err) {
-          if (updateStatusLabel && hintEl) {
-            hintEl.style.color = "#f87171";
-            hintEl.textContent = "❌ Gagal menarik konfigurasi: " + err.message;
+          console.warn("Sinkronisasi jarak jauh gagal:", err);
+          if (showAlertOnError) {
+            const hint = getEl("remoteStatusHint");
+            if (hint) hint.textContent = "⚠️ Gagal menarik konfigurasi jarak jauh: " + err.message;
           }
         }
       }
 
-      /* ============================================================
-         PEMUTAR VIDEO TERJADWAL (OTOMATIS KEMBALI KE PAPAN JADWAL)
-         ============================================================ */
-      function extractYoutubeId(url) {
-        const u = String(url || "").trim();
-        const m = u.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-        return m ? m[1] : "";
-      }
-
-      function extractGoogleDriveFileId(url) {
-        const u = String(url || "").trim();
-        const m1 = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-        if (m1) return m1[1];
-        const m2 = u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-        if (m2 && u.indexOf("drive.google.com") !== -1) return m2[1];
-        return "";
+      async function loadWeatherDumai() {
+        try {
+          const res = await fetch(
+            "https://api.open-meteo.com/v1/forecast?latitude=1.667&longitude=101.45&current_weather=true"
+          );
+          if (!res.ok) return;
+          const data = await res.json();
+          const cw = data && data.current_weather;
+          if (!cw) return;
+          const temp = Math.round(cw.temperature);
+          const code = Number(cw.weathercode || 0);
+          let icon = "⛅";
+          let desc = "Cerah Berawan";
+          if (code === 0) { icon = "☀️"; desc = "Cerah"; }
+          else if (code >= 51 && code <= 67) { icon = "🌧️"; desc = "Hujan Ringan"; }
+          else if (code >= 80) { icon = "⛈️"; desc = "Hujan Lebat"; }
+          if (getEl("statWeather")) getEl("statWeather").textContent = icon + " " + temp + "°C";
+          if (getEl("statWeatherDesc")) getEl("statWeatherDesc").textContent = desc + " • Dumai (Open-Meteo)";
+        } catch (_) {}
       }
 
       function normalizeDirectMp4Url(url) {
-        const driveId = extractGoogleDriveFileId(url);
-        if (driveId) {
-          return "https://drive.usercontent.google.com/download?id=" + driveId + "&export=download&confirm=t";
-        }
-        return String(url || "").trim();
+        const clean = String(url || "").trim();
+        const m1 = clean.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+        if (m1) return "https://drive.google.com/uc?export=download&id=" + m1[1];
+        const m2 = clean.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
+        if (m2) return "https://drive.google.com/uc?export=download&id=" + m2[1];
+        return clean;
       }
 
-      function checkScheduledVideos(nowDate) {
-        if (state.videoPlaying) return;
-        const videos = state.config.videos || [];
-        if (!videos.length) return;
-
-        const pad = (n) => String(n).padStart(2, "0");
-        const hhmm = pad(nowDate.getHours()) + ":" + pad(nowDate.getMinutes());
-        const dateKey = nowDate.getFullYear() + "-" + pad(nowDate.getMonth() + 1) + "-" + pad(nowDate.getDate()) + "_" + hhmm;
-
-        const dueVideos = videos.filter(function (v) {
-          if (!v || !Array.isArray(v.playTimes)) return false;
-          const runKey = dateKey + "_" + (v.id || v.title || "");
-          if (state.playedMinuteKeys[runKey]) return false;
-          if (v.playTimes.indexOf(hhmm) !== -1) {
-            state.playedMinuteKeys[runKey] = true;
-            return true;
-          }
-          return false;
-        });
-
-        if (dueVideos.length > 0) {
-          enqueueAndPlayVideos(dueVideos);
-        }
-      }
-
-      function enqueueAndPlayVideos(videoList) {
-        if (!Array.isArray(videoList) || !videoList.length) return;
-        state.videoQueue = state.videoQueue.concat(videoList);
-        if (!state.videoPlaying) {
-          playNextInQueue();
-        }
-      }
-
-      function clearActivePlaybackTimers() {
-        if (state.videoStopTimer) {
-          clearTimeout(state.videoStopTimer);
-          state.videoStopTimer = null;
-        }
-        if (state.videoHardWatchdogTimer) {
-          clearTimeout(state.videoHardWatchdogTimer);
-          state.videoHardWatchdogTimer = null;
-        }
-        if (state.ytPlayer && typeof state.ytPlayer.destroy === "function") {
-          try {
-            state.ytPlayer.destroy();
-          } catch (e) {}
-          state.ytPlayer = null;
-        }
+      function extractYoutubeId(url) {
+        const clean = String(url || "").trim();
+        const m = clean.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
+        return m ? m[1] : "";
       }
 
       function returnToScheduleBoard() {
-        clearActivePlaybackTimers();
+        state.videoPlaybackSessionId++;
+        if (state.videoStopTimer) clearTimeout(state.videoStopTimer);
+        if (state.videoHardWatchdogTimer) clearTimeout(state.videoHardWatchdogTimer);
+        state.videoStopTimer = null;
+        state.videoHardWatchdogTimer = null;
         state.videoPlaying = false;
         state.videoQueue = [];
 
         const panel = getEl("scheduledVideoPanel");
         const mount = getEl("scheduledVideoMount");
         const unmuteBtn = getEl("scheduledVideoUnmuteBtn");
-        const tableWrap = getEl("tableResponsiveWrap");
-
-        if (mount) {
-          const activeVideo = mount.querySelector("video");
-          if (activeVideo) {
-            try {
-              activeVideo.pause();
-              activeVideo.removeAttribute("src");
-              activeVideo.load();
-            } catch (e) {}
-          }
-          mount.innerHTML = "";
-        }
-
-        if (panel) {
-          panel.classList.remove("active");
-          panel.style.display = "none";
-        }
-        if (unmuteBtn) {
-          unmuteBtn.classList.remove("visible");
-        }
-        if (tableWrap) {
-          tableWrap.style.display = "flex";
-        }
-
+        if (mount) mount.innerHTML = "";
+        if (panel) panel.classList.remove("active");
+        if (unmuteBtn) unmuteBtn.classList.remove("visible");
         renderScheduleTable();
       }
 
-      function handleVideoFinished(expectedSessionId) {
-        if (typeof expectedSessionId === "number" && expectedSessionId !== state.videoPlaybackSessionId) {
-          return;
-        }
-        clearActivePlaybackTimers();
-        if (state.videoQueue.length > 0) {
-          playNextInQueue();
-        } else {
-          returnToScheduleBoard();
-        }
-      }
-
-      function playNextInQueue() {
-        if (state.videoQueue.length === 0) {
+      function playNextVideoInQueue() {
+        if (!state.videoQueue.length) {
           returnToScheduleBoard();
           return;
         }
-        const nextVideo = state.videoQueue.shift();
-        startSingleScheduledVideo(nextVideo);
-      }
-
-      function startSingleScheduledVideo(videoObj) {
+        const vid = state.videoQueue.shift();
         const panel = getEl("scheduledVideoPanel");
         const mount = getEl("scheduledVideoMount");
         const unmuteBtn = getEl("scheduledVideoUnmuteBtn");
-        const tableWrap = getEl("tableResponsiveWrap");
-        const resolvedUrl = resolveBestPlayableVideoUrl(videoObj);
+        if (!panel || !mount) return;
 
-        if (!panel || !mount || !videoObj || !resolvedUrl) {
-          handleVideoFinished();
-          return;
-        }
-
-        clearActivePlaybackTimers();
         state.videoPlaying = true;
-        state.videoPlaybackSessionId += 1;
-        const sessionId = state.videoPlaybackSessionId;
-
-        if (tableWrap) {
-          tableWrap.style.display = "none";
-        }
-        panel.style.display = "flex";
+        const sessionId = ++state.videoPlaybackSessionId;
         panel.classList.add("active");
         mount.innerHTML = "";
         if (unmuteBtn) unmuteBtn.classList.remove("visible");
 
-        const durationSec = Math.max(0, Number(videoObj.durationSec || 0));
-        if (durationSec > 0) {
-          state.videoStopTimer = setTimeout(function () {
-            handleVideoFinished(sessionId);
-          }, durationSec * 1000);
-        }
-
-        const ytId = extractYoutubeId(resolvedUrl);
-        const driveId = resolvedUrl.indexOf("blob:") === 0 ? "" : extractGoogleDriveFileId(resolvedUrl);
+        const playableUrl = resolveBestPlayableVideoUrl(vid);
+        const ytId = extractYoutubeId(playableUrl);
 
         if (ytId) {
           const iframe = document.createElement("iframe");
-          iframe.id = "ytScheduledFrame_" + sessionId;
           iframe.src =
             "https://www.youtube.com/embed/" +
             ytId +
-            "?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=" +
-            encodeURIComponent(window.location.origin);
-          iframe.allow = "autoplay; fullscreen; encrypted-media";
-          iframe.allowFullscreen = true;
-          mount.appendChild(iframe);
-
-          function bindYtEvents() {
-            if (window.YT && window.YT.Player) {
-              state.ytPlayer = new window.YT.Player(iframe.id, {
-                events: {
-                  onStateChange: function (event) {
-                    if (event.data === window.YT.PlayerState.ENDED) {
-                      handleVideoFinished(sessionId);
-                    }
-                  },
-                  onError: function () {
-                    handleVideoFinished(sessionId);
-                  }
-                }
-              });
-            }
-          }
-
-          if (window.YT && window.YT.Player) {
-            bindYtEvents();
-          } else {
-            if (!document.getElementById("ytIframeApiScript")) {
-              const tag = document.createElement("script");
-              tag.id = "ytIframeApiScript";
-              tag.src = "https://www.youtube.com/iframe_api";
-              document.head.appendChild(tag);
-            }
-            window.onYouTubeIframeAPIReady = bindYtEvents;
-          }
-          return;
-        }
-
-        function mountDrivePreviewFallback() {
-          if (sessionId !== state.videoPlaybackSessionId) return;
-          mount.innerHTML = "";
-          const iframe = document.createElement("iframe");
-          iframe.src = "https://drive.google.com/file/d/" + driveId + "/preview?autoplay=1";
+            "?autoplay=1&mute=0&rel=0&controls=0&playsinline=1";
           iframe.allow = "autoplay; fullscreen";
-          iframe.allowFullscreen = true;
           mount.appendChild(iframe);
+        } else {
+          const videoEl = document.createElement("video");
+          videoEl.src = normalizeDirectMp4Url(playableUrl);
+          videoEl.autoplay = true;
+          videoEl.playsInline = true;
+          videoEl.controls = false;
+          videoEl.style.width = "100%";
+          videoEl.style.height = "100%";
 
-          const fallbackSeconds = durationSec > 0 ? durationSec : 180;
-          if (!state.videoStopTimer) {
-            state.videoStopTimer = setTimeout(function () {
-              handleVideoFinished(sessionId);
-            }, fallbackSeconds * 1000);
-          }
-        }
+          videoEl.onended = function () {
+            if (state.videoPlaybackSessionId === sessionId) playNextVideoInQueue();
+          };
+          videoEl.onerror = function () {
+            if (state.videoPlaybackSessionId === sessionId) playNextVideoInQueue();
+          };
 
-        const videoEl = document.createElement("video");
-        videoEl.src = normalizeDirectMp4Url(resolvedUrl);
-        videoEl.autoplay = true;
-        videoEl.playsInline = true;
-        videoEl.controls = false;
-        videoEl.loop = false;
-        videoEl.preload = "auto";
-        videoEl.style.width = "100%";
-        videoEl.style.height = "100%";
-        videoEl.style.objectFit = "contain";
-
-        videoEl.onloadedmetadata = function () {
-          if (sessionId !== state.videoPlaybackSessionId) return;
-          if (isFinite(videoEl.duration) && videoEl.duration > 0) {
-            const actualMs = Math.ceil(videoEl.duration * 1000) + 1200;
-            if (!state.videoStopTimer || durationSec === 0) {
-              if (state.videoHardWatchdogTimer) clearTimeout(state.videoHardWatchdogTimer);
-              state.videoHardWatchdogTimer = setTimeout(function () {
-                handleVideoFinished(sessionId);
-              }, actualMs);
-            }
-          }
-        };
-
-        videoEl.onended = function () {
-          handleVideoFinished(sessionId);
-        };
-
-        videoEl.onerror = function () {
-          if (driveId) {
-            mountDrivePreviewFallback();
-          } else {
-            handleVideoFinished(sessionId);
-          }
-        };
-
-        mount.appendChild(videoEl);
-
-        const playPromise = videoEl.play();
-        if (playPromise && typeof playPromise.catch === "function") {
-          playPromise.catch(function () {
+          mount.appendChild(videoEl);
+          videoEl.play().catch(function () {
             videoEl.muted = true;
+            videoEl.play().catch(function () {});
             if (unmuteBtn) {
               unmuteBtn.classList.add("visible");
               unmuteBtn.onclick = function () {
@@ -2331,55 +2105,66 @@
                 unmuteBtn.classList.remove("visible");
               };
             }
-            videoEl.play().catch(function () {
-              if (driveId) {
-                mountDrivePreviewFallback();
-              } else {
-                handleVideoFinished(sessionId);
-              }
-            });
           });
         }
-      }
 
-      /* ============================================================
-         CUACA PERAIRAN DUMAI (OPEN-METEO)
-         ============================================================ */
-      async function loadWeatherDumai() {
-        try {
-          const url =
-            "https://api.open-meteo.com/v1/forecast?latitude=1.667&longitude=101.45&current=temperature_2m,weather_code&timezone=Asia%2FJakarta";
-          const res = await fetch(url);
-          if (!res.ok) return;
-          const data = await res.json();
-          if (data && data.current) {
-            const temp = Math.round(data.current.temperature_2m);
-            const code = Number(data.current.weather_code || 0);
-            let icon = "⛅";
-            let label = "Cerah Berawan";
-            if (code === 0) { icon = "☀️"; label = "Cerah"; }
-            else if (code >= 51 && code <= 67) { icon = "🌧️"; label = "Hujan Ringan"; }
-            else if (code >= 80) { icon = "⛈️"; label = "Hujan Lebat"; }
-            getEl("statWeather").textContent = icon + " " + temp + "°C";
-            getEl("statWeatherDesc").textContent = label + " • Dumai (Open-Meteo)";
-          }
-        } catch (err) {
-          console.warn("Cuaca gagal dimuat:", err);
+        const durSec = Math.max(0, Number(vid.durationSec || 0));
+        if (durSec > 0) {
+          state.videoStopTimer = setTimeout(function () {
+            if (state.videoPlaybackSessionId === sessionId) playNextVideoInQueue();
+          }, durSec * 1000);
+        } else if (ytId) {
+          state.videoStopTimer = setTimeout(function () {
+            if (state.videoPlaybackSessionId === sessionId) playNextVideoInQueue();
+          }, 180000);
         }
       }
 
-      /* ============================================================
-         UTILITAS GAMBAR LOGO
-         ============================================================ */
-      function fileToLogoDataUrl(file) {
-        return new Promise(function (resolve, reject) {
-          const reader = new FileReader();
-          reader.onload = function (e) {
-            resolve(e.target.result);
-          };
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
+      function enqueueAndPlayVideos(videos) {
+        if (!Array.isArray(videos) || !videos.length) return;
+        state.videoQueue = state.videoQueue.concat(videos);
+        if (!state.videoPlaying) {
+          playNextVideoInQueue();
+        }
+      }
+
+      function checkScheduledVideos(now) {
+        const pad = (n) => String(n).padStart(2, "0");
+        const hhmm = pad(now.getHours()) + ":" + pad(now.getMinutes());
+        const dateMinuteKey = now.toDateString() + "_" + hhmm;
+        const due = [];
+
+        (state.config.videos || []).forEach(function (v) {
+          if (!v || !Array.isArray(v.playTimes)) return;
+          if (v.playTimes.indexOf(hhmm) === -1) return;
+          const key = (v.id || v.url) + "_" + dateMinuteKey;
+          if (state.playedMinuteKeys[key]) return;
+          state.playedMinuteKeys[key] = true;
+          due.push(v);
         });
+
+        if (due.length) {
+          enqueueAndPlayVideos(due);
+        }
+      }
+
+      async function checkAppSelfUpdate() {
+        try {
+          if (window.location.protocol === "blob:" || window.location.protocol === "file:") return;
+          const res = await fetch(window.location.pathname + "?_chk=" + Date.now(), { cache: "no-store" });
+          if (!res.ok) return;
+          const html = await res.text();
+          const fp = String(html.length) + ":" + html.slice(0, 200) + ":" + html.slice(-200);
+          if (!state.lastAppFingerprint) {
+            state.lastAppFingerprint = fp;
+            return;
+          }
+          if (fp !== state.lastAppFingerprint && !state.videoPlaying) {
+            const toast = getEl("autoUpdateToast");
+            if (toast) toast.classList.add("visible");
+            setTimeout(function () { window.location.reload(); }, 1800);
+          }
+        } catch (_) {}
       }
 
       /* ============================================================
@@ -2411,31 +2196,33 @@
       }
 
       function enterFullscreenMode() {
-        const isNativeFs = Boolean(
-          document.fullscreenElement || document.webkitFullscreenElement
-        );
-        document.body.classList.add("pseudo-fullscreen", "is-fullscreen");
-        if (!isNativeFs) {
-          requestNativeFullscreenIfPossible();
-        }
-        const btn = getEl("fullscreenToggleBtn");
-        if (btn) btn.textContent = "🗗 Keluar Layar Penuh";
-        renderScheduleTable();
+      const isNativeFs = Boolean(
+        document.fullscreenElement || document.webkitFullscreenElement
+      );
+      document.body.classList.add("pseudo-fullscreen", "is-fullscreen");
+      if (!isNativeFs) {
+        requestNativeFullscreenIfPossible();
       }
+      const btn = getEl("fullscreenToggleBtn");
+      if (btn) btn.textContent = "🗗 Keluar Layar Penuh";
+      renderScheduleTable();
+      updateTickerScrollMetrics();
+    }
 
-      function exitFullscreenMode() {
-        if (document.exitFullscreen && document.fullscreenElement) {
-          document.exitFullscreen().catch(function () {});
-        } else if (document.webkitExitFullscreen && document.webkitFullscreenElement) {
-          try {
-            document.webkitExitFullscreen();
-          } catch (e) {}
-        }
-        document.body.classList.remove("pseudo-fullscreen", "is-fullscreen");
-        const btn = getEl("fullscreenToggleBtn");
-        if (btn) btn.textContent = "⛶ Layar Penuh";
-        renderScheduleTable();
+    function exitFullscreenMode() {
+      if (document.exitFullscreen && document.fullscreenElement) {
+        document.exitFullscreen().catch(function () {});
+      } else if (document.webkitExitFullscreen && document.webkitFullscreenElement) {
+        try {
+          document.webkitExitFullscreen();
+        } catch (e) {}
       }
+      document.body.classList.remove("pseudo-fullscreen", "is-fullscreen");
+      const btn = getEl("fullscreenToggleBtn");
+      if (btn) btn.textContent = "⛶ Layar Penuh";
+      renderScheduleTable();
+      updateTickerScrollMetrics();
+    }
 
       function toggleFullscreenMode() {
         const isFs =
