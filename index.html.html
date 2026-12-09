@@ -1320,6 +1320,38 @@
         </div>
       </div>
 
+      <div style="border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem; margin-bottom: 0.85rem; background: var(--bg);">
+        <div style="font-size: 0.82rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--primary);">🎬 Tambah Video dari Perangkat (Tanpa Google Drive / URL)</div>
+        <div class="form-group" style="margin-bottom: 0.55rem;">
+          <label for="remoteLocalVideoFile">Pilih File Video dari Perangkat (MP4 / WebM)</label>
+          <input type="file" id="remoteLocalVideoFile" accept="video/*" />
+          <div class="form-hint" id="remoteLocalVideoHint">Video tersimpan permanen di browser TV (tetap ada walau halaman di-refresh).</div>
+        </div>
+        <div class="two-col-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem;">
+          <div class="form-group" style="margin-bottom: 0.55rem;">
+            <label for="remoteLocalVideoCategory">Kategori Tayangan</label>
+            <select id="remoteLocalVideoCategory">
+              <option value="daily">🎬 Video Harian</option>
+              <option value="ad">📺 Video Iklan</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 0.55rem;">
+            <label for="remoteLocalVideoTimes">Jam Tayang (Pisah Koma)</label>
+            <input type="text" id="remoteLocalVideoTimes" value="08:00, 13:00" />
+          </div>
+        </div>
+        <div class="two-col-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="remoteLocalVideoTitle">Judul Video (Opsional)</label>
+            <input type="text" id="remoteLocalVideoTitle" placeholder="Otomatis dari nama file" />
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="remoteLocalVideoDuration">Durasi Detik (0 = Sampai Habis)</label>
+            <input type="number" id="remoteLocalVideoDuration" value="0" min="0" />
+          </div>
+        </div>
+      </div>
+
       <div class="form-group">
         <label for="remoteJsonTextarea">Pengaturan Teks, Tema &amp; Konfigurasi (Bisa Diedit Langsung)</label>
         <textarea id="remoteJsonTextarea"></textarea>
@@ -1365,11 +1397,12 @@
         <input type="text" id="videoTitleInput" placeholder="Contoh: Video Keselamatan Penumpang" />
       </div>
       <div class="form-group">
-        <label for="videoLocalFileInput">Pilih File Video Lokal (MP4 / WebM) — Tanpa Perlu URL</label>
+        <label for="videoLocalFileInput">Pilih File Video dari Perangkat (MP4 / WebM) — Tanpa Perlu URL / Drive</label>
         <input type="file" id="videoLocalFileInput" accept="video/*" />
+        <div class="form-hint" id="videoLocalFileHint">Video dari perangkat disimpan permanen di browser TV (tetap ada walau halaman di-refresh).</div>
       </div>
       <div class="form-group">
-        <label for="videoUrlInput">Atau Masukkan URL Video (MP4 / YouTube / Google Drive)</label>
+        <label for="videoUrlInput">Atau Masukkan URL Video (MP4 / YouTube)</label>
         <input type="text" id="videoUrlInput" placeholder="https://..." />
       </div>
       <div class="two-col-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
@@ -1438,6 +1471,7 @@
         videoPlaying: false,
         videoStopTimer: null,
         ytPlayer: null,
+        localVideoBlobUrls: {},
         config: {
           themeDark: true,
           runningText: DEFAULT_RUNNING_TEXT,
@@ -1446,6 +1480,80 @@
           videos: []
         }
       };
+
+      /* ============================================================
+         INDEXEDDB PENYIMPANAN PERMANEN VIDEO LOKAL DI PERANGKAT
+         ============================================================ */
+      const LOCAL_VIDEO_DB_NAME = "dumai_tv_local_videos_db";
+      const LOCAL_VIDEO_STORE = "videos";
+
+      function openLocalVideoDb() {
+        return new Promise(function (resolve, reject) {
+          if (!window.indexedDB) {
+            reject(new Error("Browser tidak mendukung IndexedDB"));
+            return;
+          }
+          const req = indexedDB.open(LOCAL_VIDEO_DB_NAME, 1);
+          req.onupgradeneeded = function (e) {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(LOCAL_VIDEO_STORE)) {
+              db.createObjectStore(LOCAL_VIDEO_STORE, { keyPath: "id" });
+            }
+          };
+          req.onsuccess = function (e) {
+            resolve(e.target.result);
+          };
+          req.onerror = function (e) {
+            reject(e.target.error);
+          };
+        });
+      }
+
+      async function saveDeviceVideoBlob(id, fileBlob) {
+        const db = await openLocalVideoDb();
+        return new Promise(function (resolve, reject) {
+          const tx = db.transaction(LOCAL_VIDEO_STORE, "readwrite");
+          tx.objectStore(LOCAL_VIDEO_STORE).put({ id: id, blob: fileBlob });
+          tx.oncomplete = function () { resolve(); };
+          tx.onerror = function (e) { reject(e.target.error); };
+        });
+      }
+
+      async function deleteDeviceVideoBlob(id) {
+        try {
+          if (state.localVideoBlobUrls[id]) {
+            URL.revokeObjectURL(state.localVideoBlobUrls[id]);
+            delete state.localVideoBlobUrls[id];
+          }
+          const db = await openLocalVideoDb();
+          return new Promise(function (resolve) {
+            const tx = db.transaction(LOCAL_VIDEO_STORE, "readwrite");
+            tx.objectStore(LOCAL_VIDEO_STORE).delete(id);
+            tx.oncomplete = function () { resolve(); };
+            tx.onerror = function () { resolve(); };
+          });
+        } catch (err) {
+          console.warn(err);
+        }
+      }
+
+      async function hydrateLocalDeviceVideos() {
+        try {
+          const db = await openLocalVideoDb();
+          const tx = db.transaction(LOCAL_VIDEO_STORE, "readonly");
+          const req = tx.objectStore(LOCAL_VIDEO_STORE).getAll();
+          req.onsuccess = function () {
+            const records = req.result || [];
+            records.forEach(function (rec) {
+              if (rec && rec.id && rec.blob && !state.localVideoBlobUrls[rec.id]) {
+                state.localVideoBlobUrls[rec.id] = URL.createObjectURL(rec.blob);
+              }
+            });
+          };
+        } catch (err) {
+          console.warn("Gagal memuat video lokal dari IndexedDB:", err);
+        }
+      }
 
       function getEl(id) {
         return document.getElementById(id);
@@ -1463,7 +1571,6 @@
         const w = window.innerWidth;
         const h = window.innerHeight;
         if (w <= 767) {
-          // Di layar HP tampilan kartu vertikal, tampilkan semua atau 6 kartu per halaman
           return h < 640 ? 4 : 6;
         }
         const tableWrap = getEl("tableResponsiveWrap");
@@ -1786,7 +1893,7 @@
 
           if (updateStatusLabel && hintEl) {
             hintEl.style.color = "#4ade80";
-            hintEl.textContent = "✅ Terhubung! Data dari Google Apps Script / JSON berhasil dimuat.";
+            hintEl.textContent = "✅ Terhubung! Data jarak jauh berhasil dimuat.";
           }
         } catch (err) {
           console.error("Gagal sinkron jarak jauh:", err);
@@ -1805,8 +1912,16 @@
         } catch (err) {
           console.error(err);
         }
+        const resolvedLocal = localList.map(function (v) {
+          if (v.isLocalBlob && state.localVideoBlobUrls[v.id]) {
+            return Object.assign({}, v, { url: state.localVideoBlobUrls[v.id] });
+          }
+          return v;
+        }).filter(function (v) {
+          return Boolean(v.url);
+        });
         const remoteList = Array.isArray(state.config.videos) ? state.config.videos : [];
-        return remoteList.concat(localList);
+        return remoteList.concat(resolvedLocal);
       }
 
       function extractYoutubeId(url) {
@@ -1833,6 +1948,7 @@
       function normalizeDirectMp4Url(url) {
         const raw = String(url || "").trim();
         if (!raw) return "";
+        if (raw.indexOf("blob:") === 0) return raw;
         const driveId = extractGoogleDriveFileId(raw);
         if (driveId) {
           return "https://drive.usercontent.google.com/download?id=" + driveId + "&export=download&confirm=t";
@@ -1906,7 +2022,11 @@
         const panel = getEl("scheduledVideoPanel");
         const mount = getEl("scheduledVideoMount");
         const unmuteBtn = getEl("scheduledVideoUnmuteBtn");
-        if (!panel || !mount || !videoObj || !videoObj.url) {
+        const resolvedUrl = (videoObj && videoObj.isLocalBlob && state.localVideoBlobUrls[videoObj.id])
+          ? state.localVideoBlobUrls[videoObj.id]
+          : (videoObj && videoObj.url);
+
+        if (!panel || !mount || !videoObj || !resolvedUrl) {
           handleVideoFinished();
           return;
         }
@@ -1926,8 +2046,8 @@
           state.videoStopTimer = setTimeout(handleVideoFinished, dur * 1000);
         }
 
-        const ytId = extractYoutubeId(videoObj.url);
-        const driveId = extractGoogleDriveFileId(videoObj.url);
+        const ytId = extractYoutubeId(resolvedUrl);
+        const driveId = extractGoogleDriveFileId(resolvedUrl);
 
         if (ytId) {
           const playerDiv = document.createElement("div");
@@ -1990,7 +2110,7 @@
             mountDriveIframeFallback();
           } else {
             const driveVideoEl = document.createElement("video");
-            driveVideoEl.src = normalizeDirectMp4Url(videoObj.url);
+            driveVideoEl.src = normalizeDirectMp4Url(resolvedUrl);
             driveVideoEl.autoplay = true;
             driveVideoEl.loop = false;
             driveVideoEl.playsInline = true;
@@ -2015,7 +2135,7 @@
           }
         } else {
           const videoEl = document.createElement("video");
-          videoEl.src = normalizeDirectMp4Url(videoObj.url);
+          videoEl.src = normalizeDirectMp4Url(resolvedUrl);
           videoEl.autoplay = true;
           videoEl.loop = false;
           videoEl.playsInline = true;
@@ -2148,10 +2268,17 @@
         } catch (err) {
           localList = [];
         }
+        const resolvedLocal = localList.map(function (v) {
+          if (v.isLocalBlob && state.localVideoBlobUrls[v.id]) {
+            return Object.assign({}, v, { url: state.localVideoBlobUrls[v.id] });
+          }
+          return v;
+        });
+
         const remoteList = Array.isArray(state.config.videos) ? state.config.videos : [];
         const combined = remoteList.map(function (v) {
           return Object.assign({}, v, { isRemote: true });
-        }).concat(localList);
+        }).concat(resolvedLocal);
 
         const filtered = combined.filter(function (v) {
           return v.category === state.activeVideoCategory;
@@ -2163,7 +2290,7 @@
         }
 
         listEl.innerHTML = filtered.map(function (item) {
-          const sourceTag = item.isRemote ? " • [Google Sheets]" : " • [Lokal]";
+          const sourceTag = item.isRemote ? " • [Google Sheets]" : " • [File Perangkat]";
           const deleteBtnHtml = item.isRemote
             ? ""
             : '<button type="button" class="btn-danger-xs" data-del-vid="' + escapeHtml(item.id) + '">Hapus</button>';
@@ -2193,8 +2320,9 @@
         });
 
         listEl.querySelectorAll("[data-del-vid]").forEach(function (btn) {
-          btn.addEventListener("click", function () {
+          btn.addEventListener("click", async function () {
             const targetId = btn.getAttribute("data-del-vid");
+            await deleteDeviceVideoBlob(targetId);
             const updated = localList.filter(function (v) { return v.id !== targetId; });
             localStorage.setItem(STORAGE_KEYS.localVideos, JSON.stringify(updated));
             renderVideoModalList();
@@ -2300,6 +2428,28 @@
           syncRemoteConfig(true);
         });
 
+        getEl("remoteLocalVideoFile").addEventListener("change", function (e) {
+          const f = e.target.files[0];
+          const hint = getEl("remoteLocalVideoHint");
+          if (!f) return;
+          if (!getEl("remoteLocalVideoTitle").value.trim()) {
+            getEl("remoteLocalVideoTitle").value = f.name.replace(/\.[^/.]+$/, "");
+          }
+          const probe = document.createElement("video");
+          probe.preload = "metadata";
+          probe.onloadedmetadata = function () {
+            if (probe.duration && isFinite(probe.duration)) {
+              const sec = Math.ceil(probe.duration);
+              if (hint) {
+                hint.style.color = "#4ade80";
+                hint.textContent = "✅ Video siap (" + Math.round(f.size / 1048576) + " MB • Durasi otomatis: " + sec + " detik). Klik Terapkan & Simpan.";
+              }
+            }
+            URL.revokeObjectURL(probe.src);
+          };
+          probe.src = URL.createObjectURL(f);
+        });
+
         getEl("saveRemoteConfigBtn").addEventListener("click", async function () {
           try {
             const url = getEl("remoteUrlInput").value.trim();
@@ -2308,6 +2458,7 @@
             const parsed = JSON.parse(getEl("remoteJsonTextarea").value || "{}");
             const leftFile = getEl("remoteLogoLeftFile").files[0];
             const rightFile = getEl("remoteLogoRightFile").files[0];
+            const localVideoFile = getEl("remoteLocalVideoFile").files[0];
 
             if (leftFile) {
               const dataUrl = await processImageFile(leftFile, false);
@@ -2319,6 +2470,34 @@
               localStorage.setItem(STORAGE_KEYS.logoRight, dataUrl);
               parsed.logoRightUrl = dataUrl;
             }
+            if (localVideoFile) {
+              const newVidId = "vid_" + Date.now();
+              await saveDeviceVideoBlob(newVidId, localVideoFile);
+              state.localVideoBlobUrls[newVidId] = URL.createObjectURL(localVideoFile);
+
+              const cat = getEl("remoteLocalVideoCategory").value === "ad" ? "ad" : "daily";
+              const title = getEl("remoteLocalVideoTitle").value.trim() || localVideoFile.name.replace(/\.[^/.]+$/, "");
+              const playTimes = getEl("remoteLocalVideoTimes").value
+                .split(",")
+                .map(function (t) { return t.trim(); })
+                .filter(Boolean);
+              const durationSec = Math.max(0, Number(getEl("remoteLocalVideoDuration").value || 0));
+
+              const existingLocal = JSON.parse(localStorage.getItem(STORAGE_KEYS.localVideos) || "[]");
+              existingLocal.push({
+                id: newVidId,
+                category: cat,
+                title: title,
+                url: "",
+                isLocalBlob: true,
+                playTimes: playTimes.length ? playTimes : ["08:00"],
+                durationSec: durationSec
+              });
+              localStorage.setItem(STORAGE_KEYS.localVideos, JSON.stringify(existingLocal));
+
+              getEl("remoteLocalVideoFile").value = "";
+              getEl("remoteLocalVideoTitle").value = "";
+            }
 
             applyConfig(parsed);
             remoteModal.classList.remove("open");
@@ -2326,7 +2505,7 @@
             const hintEl = getEl("remoteStatusHint");
             if (hintEl) {
               hintEl.style.color = "#f87171";
-              hintEl.textContent = "❌ Format JSON tidak valid: " + err.message;
+              hintEl.textContent = "❌ Gagal menyimpan konfigurasi: " + err.message;
             }
           }
         });
@@ -2382,40 +2561,93 @@
         getEl("closeVideoModalBtn").addEventListener("click", function () {
           videoModal.classList.remove("open");
         });
-        getEl("addVideoScheduleBtn").addEventListener("click", function () {
-          const title = getEl("videoTitleInput").value.trim() || "Tayangan Video";
-          const file = getEl("videoLocalFileInput").files[0];
-          let videoUrl = getEl("videoUrlInput").value.trim();
-          if (file) {
-            videoUrl = URL.createObjectURL(file);
+
+        getEl("videoLocalFileInput").addEventListener("change", function (e) {
+          const f = e.target.files[0];
+          const hint = getEl("videoLocalFileHint");
+          if (!f) return;
+          if (!getEl("videoTitleInput").value.trim()) {
+            getEl("videoTitleInput").value = f.name.replace(/\.[^/.]+$/, "");
           }
-          if (!videoUrl) {
+          const probe = document.createElement("video");
+          probe.preload = "metadata";
+          probe.onloadedmetadata = function () {
+            if (probe.duration && isFinite(probe.duration)) {
+              const sec = Math.ceil(probe.duration);
+              if (hint) {
+                hint.style.color = "#4ade80";
+                hint.textContent = "✅ File siap (" + Math.round(f.size / 1048576) + " MB • Durasi otomatis: " + sec + " detik).";
+              }
+            }
+            URL.revokeObjectURL(probe.src);
+          };
+          probe.src = URL.createObjectURL(f);
+        });
+
+        getEl("addVideoScheduleBtn").addEventListener("click", async function () {
+          const addBtn = getEl("addVideoScheduleBtn");
+          const fileInput = getEl("videoLocalFileInput");
+          const file = fileInput.files[0];
+          const title = getEl("videoTitleInput").value.trim() || (file ? file.name.replace(/\.[^/.]+$/, "") : "Tayangan Video");
+          let videoUrl = getEl("videoUrlInput").value.trim();
+
+          if (!file && !videoUrl) {
             const listEl = getEl("videoScheduleList");
             if (listEl) {
               listEl.insertAdjacentHTML(
                 "afterbegin",
-                '<div class="form-hint" style="color:#f87171;">Pilih file video lokal atau isi URL video terlebih dahulu.</div>'
+                '<div class="form-hint" style="color:#f87171;">Pilih file video dari perangkat atau isi URL video terlebih dahulu.</div>'
               );
             }
             return;
           }
+
           const playTimes = getEl("videoPlayTimesInput").value
             .split(",")
             .map(function (t) { return t.trim(); })
             .filter(Boolean);
           const durationSec = Math.max(0, Number(getEl("videoDurationInput").value || 0));
+          const newId = "vid_" + Date.now();
 
-          const existing = JSON.parse(localStorage.getItem(STORAGE_KEYS.localVideos) || "[]");
-          existing.push({
-            id: "vid_" + Date.now(),
-            category: state.activeVideoCategory,
-            title: title,
-            url: videoUrl,
-            playTimes: playTimes,
-            durationSec: durationSec
-          });
-          localStorage.setItem(STORAGE_KEYS.localVideos, JSON.stringify(existing));
-          renderVideoModalList();
+          addBtn.disabled = true;
+          addBtn.textContent = "⏳ Menyimpan...";
+
+          try {
+            let isLocalBlob = false;
+            if (file) {
+              await saveDeviceVideoBlob(newId, file);
+              const blobUrl = URL.createObjectURL(file);
+              state.localVideoBlobUrls[newId] = blobUrl;
+              videoUrl = blobUrl;
+              isLocalBlob = true;
+            }
+
+            const existing = JSON.parse(localStorage.getItem(STORAGE_KEYS.localVideos) || "[]");
+            existing.push({
+              id: newId,
+              category: state.activeVideoCategory,
+              title: title,
+              url: isLocalBlob ? "" : videoUrl,
+              isLocalBlob: isLocalBlob,
+              playTimes: playTimes,
+              durationSec: durationSec
+            });
+            localStorage.setItem(STORAGE_KEYS.localVideos, JSON.stringify(existing));
+
+            fileInput.value = "";
+            getEl("videoTitleInput").value = "";
+            getEl("videoUrlInput").value = "";
+            renderVideoModalList();
+          } catch (err) {
+            const hint = getEl("videoLocalFileHint");
+            if (hint) {
+              hint.style.color = "#f87171";
+              hint.textContent = "❌ Gagal menyimpan video di perangkat: " + err.message;
+            }
+          } finally {
+            addBtn.disabled = false;
+            addBtn.textContent = "+ Tambah Jadwal Video";
+          }
         });
 
         // Running Text Modal
@@ -2462,8 +2694,10 @@
         }
       }
 
-      function initDashboard() {
+      async function initDashboard() {
         try {
+          await hydrateLocalDeviceVideos();
+
           const urlParams = new URLSearchParams(window.location.search);
           const queryRemote = urlParams.get("remoteConfig");
           if (queryRemote) {
