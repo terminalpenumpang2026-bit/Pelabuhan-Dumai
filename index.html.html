@@ -375,15 +375,6 @@
       100% { transform: translate3d(var(--ticker-end, -100%), 0, 0); }
     }
 
-    .inline-ticker-wrap:hover .inline-ticker-text {
-      animation-play-state: paused;
-    }
-
-    @keyframes inlineTickerScroll {
-      0% { transform: translateX(var(--ticker-start, 100%)); }
-      100% { transform: translateX(var(--ticker-end, -100%)); }
-    }
-
     header {
       background: transparent;
       padding: clamp(0.45rem, 0.9vh, 0.85rem) 0 0;
@@ -922,105 +913,117 @@
       font-size: 0.82rem;
       font-weight: 600;
       margin-bottom: 0.3rem;
-        .catch(function () {
-          document.body.classList.add("pseudo-fullscreen", "is-fullscreen");
-          renderScheduleTable();
-        });
-    } else if (el.webkitRequestFullscreen) {
-      try {
-        el.webkitRequestFullscreen();
-      } catch (e) {
-        document.body.classList.add("pseudo-fullscreen", "is-fullscreen");
-        renderScheduleTable();
-      }
-    } else {
-      document.body.classList.add("pseudo-fullscreen", "is-fullscreen");
-      renderScheduleTable();
-    }
-  }
-
-  function enterFullscreenMode() {
-    const isNativeFs = Boolean(
-      document.fullscreenElement || document.webkitFullscreenElement
-    );
-    document.body.classList.add("pseudo-fullscreen", "is-fullscreen");
-    if (!isNativeFs) {
-      requestNativeFullscreenIfPossible();
-    }
-    const btn = getEl("fullscreenToggleBtn");
-    if (btn) btn.textContent = "🗗 Keluar Layar Penuh";
-    renderScheduleTable();
-  }
-
-  function exitFullscreenMode() {
-    if (document.exitFullscreen && document.fullscreenElement) {
-      document.exitFullscreen().catch(function () {});
-    } else if (document.webkitExitFullscreen && document.webkitFullscreenElement) {
-      try {
-        document.webkitExitFullscreen();
-      } catch (e) {}
-    }
-    document.body.classList.remove("pseudo-fullscreen", "is-fullscreen");
-    const btn = getEl("fullscreenToggleBtn");
-    if (btn) btn.textContent = "⛶ Layar Penuh";
-    renderScheduleTable();
-  }
-
-  function toggleFullscreenMode() {
-    const isFs =
-      document.fullscreenElement ||
-      document.webkitFullscreenElement ||
-      document.body.classList.contains("pseudo-fullscreen") ||
-      document.body.classList.contains("is-fullscreen");
-
-    if (!isFs) {
-      enterFullscreenMode();
-    } else {
-      exitFullscreenMode();
-    }
-  }
-
-  function onFullscreenChange() {
-    const nativeActive = Boolean(
-      document.fullscreenElement || document.webkitFullscreenElement
-    );
-    const pseudoActive = document.body.classList.contains("pseudo-fullscreen");
-    const active = nativeActive || pseudoActive;
-    if (!nativeActive) {
-      document.body.classList.remove("pseudo-fullscreen");
-    }
-    document.body.classList.toggle("is-fullscreen", active);
-    const btn = getEl("fullscreenToggleBtn");
-    if (btn) btn.textContent = active ? "🗗 Keluar Layar Penuh" : "⛶ Layar Penuh";
-    renderScheduleTable();
-  }
-
-  function bindAutoFullscreenOnConnect() {
-    enterFullscreenMode();
-
-    function unlockNativeFullscreenOnFirstGesture() {
-      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-        requestNativeFullscreenIfPossible();
-      }
-      window.removeEventListener("pointerdown", unlockNativeFullscreenOnFirstGesture, true);
-      window.removeEventListener("keydown", unlockNativeFullscreenOnFirstGesture, true);
-      window.removeEventListener("touchstart", unlockNativeFullscreenOnFirstGesture, true);
+      color: var(--text-main);
     }
 
-    window.addEventListener("pointerdown", unlockNativeFullscreenOnFirstGesture, true);
-    window.addEventListener("keydown", unlockNativeFullscreenOnFirstGesture, true);
-    window.addEventListener("touchstart", unlockNativeFullscreenOnFirstGesture, true);
+    .form-group input[type="text"],
+    .form-group input[type="number"],
+    .form-group input[type="file"],
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+      padding: 0.5rem 0.68rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-main);
+      font-size: 0.84rem;
+    }
 
-    window.addEventListener("online", function () {
-      enterFullscreenMode();
-      loadMasterSchedule();
-      syncRemoteConfig(false);
-    });
-  }
+    .form-group textarea {
+      min-height: 110px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem;
+    }
 
-  /* ============================================================
-     INISIALISASI EVENT & INTERVAL
-     ============================================================ */
+    .form-hint {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+      line-height: 1.35;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    .btn-primary,
+    .btn-secondary {
+      padding: 0.48rem 0.95rem;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    body.dark-mode .btn-primary {
+      color: #070d19;
+    }
+
+    .btn-secondary {
+      background: var(--bg);
+      color: var(--text-main);
+      border-color: var(--border);
+    }
+
+    .saved-video-list {
+      margin-top: 0.6rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.38rem;
+      max-height: 145px;
+      overflow-y: auto;
+    }
+
+    .saved-video-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.36rem 0.55rem;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--card-bg);
+      font-size: 0.76rem;
+    }
+
+    .saved-video-item-info {
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .saved-video-del-btn {
+      background: rgba(239, 68, 68, 0.14);
+      color: #ef4444;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 6px;
+      padding: 0.18rem 0.48rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
 
     /* Tablet (<= 1024px) */
     @media (max-width: 1024px) {
@@ -1057,7 +1060,6 @@
         max-width: 58px;
       }
 
-      /* Tombol menu ringkas agar layar HP tidak penuh tombol */
       .mobile-menu-toggle {
         display: inline-flex;
         align-items: center;
@@ -1074,7 +1076,6 @@
         display: flex;
       }
 
-      /* Kartu ringkasan 3 kolom kompak di HP atau 1 kolom di HP sangat sempit */
       .summary-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 0.4rem;
@@ -1093,7 +1094,6 @@
         font-size: 0.62rem;
       }
 
-      /* Tabel responsif bergaya kartu di layar HP sempit */
       table thead {
         display: none;
       }
@@ -1286,7 +1286,7 @@
           <input type="text" id="remoteUrlInput" style="flex: 1; min-width: 200px;" placeholder="https://script.google.com/macros/s/.../exec" />
           <button type="button" class="btn-primary" id="pullRemoteNowBtn" style="white-space: nowrap;">🔄 Tarik Sekarang</button>
         </div>
-        <div class="form-hint" id="remoteStatusHint">Isi 1 kali di perangkat TV agar setiap perubahan di Google Sheets / Apps Script Free otomatis masuk ke TV tiap 5 detik.</div>
+        <div class="form-hint" id="remoteStatusHint">Isi 1 kali di perangkat TV agar setiap perubahan di Google Sheets / Apps Script Free otomatis masuk ke TV tiap 3 detik.</div>
       </div>
 
       <div class="two-col-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
@@ -1301,11 +1301,11 @@
       </div>
 
       <div style="border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem; margin-bottom: 0.85rem; background: var(--bg);">
-        <div style="font-size: 0.82rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--primary);">🎬 Tambah Video dari Perangkat (Tanpa Google Drive / URL)</div>
+        <div style="font-size: 0.82rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--primary);">🎬 Tambah Video dari Perangkat (Bisa Pilih Banyak Sekaligus)</div>
         <div class="form-group" style="margin-bottom: 0.55rem;">
-          <label for="remoteLocalVideoFile">Pilih File Video dari Perangkat (MP4 / WebM)</label>
-          <input type="file" id="remoteLocalVideoFile" accept="video/*" />
-          <div class="form-hint" id="remoteLocalVideoHint">Video tersimpan permanen di browser TV (tetap ada walau halaman di-refresh).</div>
+          <label for="remoteLocalVideoFile">Pilih File Video dari Perangkat (Bisa Pilih &gt; 1 File MP4 / WebM)</label>
+          <input type="file" id="remoteLocalVideoFile" accept="video/*" multiple />
+          <div class="form-hint" id="remoteLocalVideoHint">Bisa memilih 1 atau beberapa file video sekaligus. Semua video tersimpan permanen di browser TV dan diputar berurutan.</div>
         </div>
         <div class="two-col-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem;">
           <div class="form-group" style="margin-bottom: 0.55rem;">
@@ -1322,18 +1322,19 @@
         </div>
         <div class="two-col-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem;">
           <div class="form-group" style="margin-bottom: 0;">
-            <label for="remoteLocalVideoTitle">Judul Video (Opsional)</label>
-            <input type="text" id="remoteLocalVideoTitle" placeholder="Otomatis dari nama file" />
+            <label for="remoteLocalVideoTitle">Judul / Awalan Nama Video (Opsional)</label>
+            <input type="text" id="remoteLocalVideoTitle" placeholder="Otomatis dari nama masing-masing file" />
           </div>
           <div class="form-group" style="margin-bottom: 0;">
-            <label for="remoteLocalVideoDuration">Durasi Detik (0 = Sampai Habis)</label>
+            <label for="remoteLocalVideoDuration">Durasi Detik per Video (0 = Sampai Habis)</label>
             <input type="number" id="remoteLocalVideoDuration" value="0" min="0" />
           </div>
         </div>
         <label class="checkbox-row" style="margin-top: 0.55rem; margin-bottom: 0;">
           <input type="checkbox" id="remotePlayNowCheckbox" checked />
-          <span>Langsung putar di layar TV setelah disimpan</span>
+          <span>Langsung putar berurutan di layar TV setelah disimpan</span>
         </label>
+        <div class="saved-video-list" id="remoteSavedVideoList"></div>
       </div>
 
       <div class="form-group">
@@ -1361,14 +1362,14 @@
 
       <div class="modal-actions">
         <button type="button" class="btn-secondary" id="closeRemoteConfigModalBtn">Batal</button>
-      <button type="button" class="btn-primary" id="saveRemoteConfigBtn">Terapkan &amp; Simpan</button>
+        <button type="button" class="btn-primary" id="saveRemoteConfigBtn">Terapkan &amp; Simpan</button>
+      </div>
     </div>
   </div>
-</div>
 
-<footer style="width: 100%; text-align: center; display: flex; align-items: center; justify-content: center; margin: 0 auto; padding: 0.45rem 1rem; font-size: clamp(0.74rem, 0.9vw, 0.92rem); font-weight: 700; letter-spacing: 1.5px; color: var(--text-muted); flex-shrink: 0;">MELAYANI SEPENUH HATI</footer>
+  <footer style="width: 100%; text-align: center; display: flex; align-items: center; justify-content: center; margin: 0 auto; padding: 0.45rem 1rem; font-size: clamp(0.74rem, 0.9vw, 0.92rem); font-weight: 700; letter-spacing: 1.5px; color: var(--text-muted); flex-shrink: 0;">MELAYANI SEPENUH HATI</footer>
 
-<script>
+  <script>
     (function () {
       const STORAGE_KEYS = {
         sheetUrl: "dumai_master_sheet_url_v2",
@@ -1477,6 +1478,18 @@
           tx.oncomplete = function () { resolve(); };
           tx.onerror = function (e) { reject(e.target.error); };
         });
+      }
+
+      async function deleteDeviceVideoBlob(id) {
+        try {
+          const db = await openLocalVideoDb();
+          return new Promise(function (resolve) {
+            const tx = db.transaction(LOCAL_VIDEO_STORE, "readwrite");
+            tx.objectStore(LOCAL_VIDEO_STORE).delete(id);
+            tx.oncomplete = function () { resolve(); };
+            tx.onerror = function () { resolve(); };
+          });
+        } catch (_) {}
       }
 
       async function hydrateLocalDeviceVideos() {
@@ -1724,6 +1737,58 @@
           remoteVids.forEach(function (v) { preCacheRemoteVideoInBackground(v); });
         }
         localStorage.setItem(STORAGE_KEYS.remoteConfig, JSON.stringify(state.config));
+        renderSavedVideosList();
+      }
+
+      function renderSavedVideosList() {
+        const listEl = getEl("remoteSavedVideoList");
+        if (!listEl) return;
+        const vids = state.config.videos || [];
+        if (!vids.length) {
+          listEl.innerHTML = "";
+          return;
+        }
+        listEl.innerHTML = vids
+          .map(function (v, idx) {
+            const badge = v.category === "ad" ? "📺 Iklan" : "🎬 Harian";
+            const times = Array.isArray(v.playTimes) ? v.playTimes.join(", ") : "-";
+            const delBtn = v.isLocalBlob
+              ? '<button type="button" class="saved-video-del-btn" data-del-vid-idx="' + idx + '">Hapus</button>'
+              : "";
+            return (
+              '<div class="saved-video-item">' +
+              '<div class="saved-video-item-info" title="' + escapeHtml(v.title || "") + '">' +
+              "<strong>" + badge + "</strong> • " + escapeHtml(v.title || "Video") + " (" + escapeHtml(times) + ")" +
+              "</div>" +
+              delBtn +
+              "</div>"
+            );
+          })
+          .join("");
+
+        listEl.querySelectorAll("[data-del-vid-idx]").forEach(function (btn) {
+          btn.onclick = async function () {
+            const idx = Number(btn.getAttribute("data-del-vid-idx"));
+            const target = state.config.videos[idx];
+            if (!target) return;
+            if (target.id) {
+              if (state.localVideoBlobUrls[target.id]) {
+                URL.revokeObjectURL(state.localVideoBlobUrls[target.id]);
+                delete state.localVideoBlobUrls[target.id];
+              }
+              await deleteDeviceVideoBlob(target.id);
+            }
+            state.config.videos.splice(idx, 1);
+            const localOnly = state.config.videos.filter(function (item) { return item && item.isLocalBlob; });
+            localStorage.setItem(STORAGE_KEYS.localVideos, JSON.stringify(localOnly));
+            localStorage.setItem(STORAGE_KEYS.remoteConfig, JSON.stringify(state.config));
+            if (getEl("remoteJsonTextarea")) {
+              getEl("remoteJsonTextarea").value = JSON.stringify(state.config, null, 2);
+            }
+            renderSavedVideosList();
+            broadcastCrossDeviceState();
+          };
+        });
       }
 
       function loadSavedLocalState() {
@@ -2034,23 +2099,56 @@
 
       function returnToScheduleBoard() {
         state.videoPlaybackSessionId++;
-        if (state.videoStopTimer) clearTimeout(state.videoStopTimer);
-        if (state.videoHardWatchdogTimer) clearTimeout(state.videoHardWatchdogTimer);
-        state.videoStopTimer = null;
-        state.videoHardWatchdogTimer = null;
+        if (state.videoStopTimer) {
+          clearTimeout(state.videoStopTimer);
+          state.videoStopTimer = null;
+        }
+        if (state.videoHardWatchdogTimer) {
+          clearInterval(state.videoHardWatchdogTimer);
+          clearTimeout(state.videoHardWatchdogTimer);
+          state.videoHardWatchdogTimer = null;
+        }
+        if (state.ytPlayer && typeof state.ytPlayer.destroy === "function") {
+          try { state.ytPlayer.destroy(); } catch (_) {}
+          state.ytPlayer = null;
+        }
         state.videoPlaying = false;
         state.videoQueue = [];
 
         const panel = getEl("scheduledVideoPanel");
         const mount = getEl("scheduledVideoMount");
         const unmuteBtn = getEl("scheduledVideoUnmuteBtn");
-        if (mount) mount.innerHTML = "";
+        if (mount) {
+          mount.querySelectorAll("video").forEach(function (v) {
+            try {
+              v.pause();
+              v.removeAttribute("src");
+              v.load();
+            } catch (_) {}
+          });
+          mount.innerHTML = "";
+        }
         if (panel) panel.classList.remove("active");
         if (unmuteBtn) unmuteBtn.classList.remove("visible");
         renderScheduleTable();
+        updateTickerScrollMetrics();
       }
 
       function playNextVideoInQueue() {
+        if (state.videoStopTimer) {
+          clearTimeout(state.videoStopTimer);
+          state.videoStopTimer = null;
+        }
+        if (state.videoHardWatchdogTimer) {
+          clearInterval(state.videoHardWatchdogTimer);
+          clearTimeout(state.videoHardWatchdogTimer);
+          state.videoHardWatchdogTimer = null;
+        }
+        if (state.ytPlayer && typeof state.ytPlayer.destroy === "function") {
+          try { state.ytPlayer.destroy(); } catch (_) {}
+          state.ytPlayer = null;
+        }
+
         if (!state.videoQueue.length) {
           returnToScheduleBoard();
           return;
@@ -2067,7 +2165,16 @@
         mount.innerHTML = "";
         if (unmuteBtn) unmuteBtn.classList.remove("visible");
 
+        const advanceQueueSafely = function () {
+          if (state.videoPlaybackSessionId !== sessionId) return;
+          playNextVideoInQueue();
+        };
+
         const playableUrl = resolveBestPlayableVideoUrl(vid);
+        if (!playableUrl) {
+          advanceQueueSafely();
+          return;
+        }
         const ytId = extractYoutubeId(playableUrl);
 
         if (ytId) {
@@ -2075,29 +2182,101 @@
           iframe.src =
             "https://www.youtube.com/embed/" +
             ytId +
-            "?autoplay=1&mute=0&rel=0&controls=0&playsinline=1";
+            "?autoplay=1&mute=0&rel=0&controls=0&playsinline=1&enablejsapi=1";
           iframe.allow = "autoplay; fullscreen";
           mount.appendChild(iframe);
+
+          const onYtMessage = function (ev) {
+            if (state.videoPlaybackSessionId !== sessionId) {
+              window.removeEventListener("message", onYtMessage);
+              return;
+            }
+            try {
+              const data = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
+              if (data && data.event === "onStateChange" && data.info === 0) {
+                window.removeEventListener("message", onYtMessage);
+                advanceQueueSafely();
+              }
+            } catch (_) {}
+          };
+          window.addEventListener("message", onYtMessage);
+          iframe.onload = function () {
+            try {
+              iframe.contentWindow.postMessage(
+                JSON.stringify({ event: "listening", id: sessionId }),
+                "*"
+              );
+            } catch (_) {}
+          };
         } else {
           const videoEl = document.createElement("video");
           videoEl.src = normalizeDirectMp4Url(playableUrl);
           videoEl.autoplay = true;
+          videoEl.loop = false;
+          videoEl.preload = "auto";
           videoEl.playsInline = true;
           videoEl.controls = false;
           videoEl.style.width = "100%";
           videoEl.style.height = "100%";
 
-          videoEl.onended = function () {
-            if (state.videoPlaybackSessionId === sessionId) playNextVideoInQueue();
-          };
-          videoEl.onerror = function () {
-            if (state.videoPlaybackSessionId === sessionId) playNextVideoInQueue();
-          };
+          videoEl.addEventListener("ended", advanceQueueSafely);
+          videoEl.addEventListener("error", advanceQueueSafely);
+          videoEl.addEventListener("stalled", function () {
+            if (videoEl.readyState === 0) advanceQueueSafely();
+          });
+          videoEl.addEventListener("timeupdate", function () {
+            if (
+              videoEl.duration &&
+              isFinite(videoEl.duration) &&
+              videoEl.duration > 0 &&
+              videoEl.currentTime >= videoEl.duration - 0.15
+            ) {
+              advanceQueueSafely();
+            }
+          });
+          videoEl.addEventListener("loadedmetadata", function () {
+            if (
+              Number(vid.durationSec || 0) <= 0 &&
+              videoEl.duration &&
+              isFinite(videoEl.duration) &&
+              videoEl.duration > 0
+            ) {
+              if (state.videoStopTimer) clearTimeout(state.videoStopTimer);
+              state.videoStopTimer = setTimeout(
+                advanceQueueSafely,
+                Math.ceil(videoEl.duration * 1000) + 1200
+              );
+            }
+          });
+
+          let lastTime = -1;
+          let stalledTicks = 0;
+          state.videoHardWatchdogTimer = setInterval(function () {
+            if (state.videoPlaybackSessionId !== sessionId) {
+              clearInterval(state.videoHardWatchdogTimer);
+              return;
+            }
+            if (videoEl.ended) {
+              advanceQueueSafely();
+              return;
+            }
+            if (!videoEl.paused && videoEl.currentTime === lastTime) {
+              stalledTicks++;
+              if (stalledTicks >= 8) {
+                advanceQueueSafely();
+              }
+            } else {
+              stalledTicks = 0;
+              lastTime = videoEl.currentTime;
+            }
+          }, 1000);
 
           mount.appendChild(videoEl);
           videoEl.play().catch(function () {
             videoEl.muted = true;
-            videoEl.play().catch(function () {});
+            videoEl.play().catch(function () {
+              advanceQueueSafely();
+            });
             if (unmuteBtn) {
               unmuteBtn.classList.add("visible");
               unmuteBtn.onclick = function () {
@@ -2110,13 +2289,11 @@
 
         const durSec = Math.max(0, Number(vid.durationSec || 0));
         if (durSec > 0) {
-          state.videoStopTimer = setTimeout(function () {
-            if (state.videoPlaybackSessionId === sessionId) playNextVideoInQueue();
-          }, durSec * 1000);
+          state.videoStopTimer = setTimeout(advanceQueueSafely, durSec * 1000);
         } else if (ytId) {
-          state.videoStopTimer = setTimeout(function () {
-            if (state.videoPlaybackSessionId === sessionId) playNextVideoInQueue();
-          }, 180000);
+          state.videoStopTimer = setTimeout(advanceQueueSafely, 180000);
+        } else {
+          state.videoStopTimer = setTimeout(advanceQueueSafely, 600000);
         }
       }
 
@@ -2196,33 +2373,33 @@
       }
 
       function enterFullscreenMode() {
-      const isNativeFs = Boolean(
-        document.fullscreenElement || document.webkitFullscreenElement
-      );
-      document.body.classList.add("pseudo-fullscreen", "is-fullscreen");
-      if (!isNativeFs) {
-        requestNativeFullscreenIfPossible();
+        const isNativeFs = Boolean(
+          document.fullscreenElement || document.webkitFullscreenElement
+        );
+        document.body.classList.add("pseudo-fullscreen", "is-fullscreen");
+        if (!isNativeFs) {
+          requestNativeFullscreenIfPossible();
+        }
+        const btn = getEl("fullscreenToggleBtn");
+        if (btn) btn.textContent = "🗗 Keluar Layar Penuh";
+        renderScheduleTable();
+        updateTickerScrollMetrics();
       }
-      const btn = getEl("fullscreenToggleBtn");
-      if (btn) btn.textContent = "🗗 Keluar Layar Penuh";
-      renderScheduleTable();
-      updateTickerScrollMetrics();
-    }
 
-    function exitFullscreenMode() {
-      if (document.exitFullscreen && document.fullscreenElement) {
-        document.exitFullscreen().catch(function () {});
-      } else if (document.webkitExitFullscreen && document.webkitFullscreenElement) {
-        try {
-          document.webkitExitFullscreen();
-        } catch (e) {}
+      function exitFullscreenMode() {
+        if (document.exitFullscreen && document.fullscreenElement) {
+          document.exitFullscreen().catch(function () {});
+        } else if (document.webkitExitFullscreen && document.webkitFullscreenElement) {
+          try {
+            document.webkitExitFullscreen();
+          } catch (e) {}
+        }
+        document.body.classList.remove("pseudo-fullscreen", "is-fullscreen");
+        const btn = getEl("fullscreenToggleBtn");
+        if (btn) btn.textContent = "⛶ Layar Penuh";
+        renderScheduleTable();
+        updateTickerScrollMetrics();
       }
-      document.body.classList.remove("pseudo-fullscreen", "is-fullscreen");
-      const btn = getEl("fullscreenToggleBtn");
-      if (btn) btn.textContent = "⛶ Layar Penuh";
-      renderScheduleTable();
-      updateTickerScrollMetrics();
-    }
 
       function toggleFullscreenMode() {
         const isFs =
@@ -2333,9 +2510,29 @@
         // Modal Kontrol Jarak Jauh
         getEl("openRemoteConfigModalBtn").onclick = function () {
           getEl("remoteUrlInput").value = localStorage.getItem(STORAGE_KEYS.remoteUrl) || "";
+          if (getEl("remoteLocalVideoFile")) getEl("remoteLocalVideoFile").value = "";
+          if (getEl("remoteLocalVideoHint")) {
+            getEl("remoteLocalVideoHint").textContent =
+              "Bisa memilih 1 atau beberapa file video sekaligus. Semua video tersimpan permanen di browser TV dan diputar berurutan.";
+          }
           syncRunningTextColorControls(state.config.runningTextColor || "");
+          renderSavedVideosList();
           getEl("remoteJsonTextarea").value = JSON.stringify(state.config, null, 2);
           getEl("remoteConfigModal").classList.add("open");
+        };
+        getEl("remoteLocalVideoFile").onchange = function (e) {
+          const files = e.target.files ? Array.from(e.target.files) : [];
+          const hint = getEl("remoteLocalVideoHint");
+          if (!hint) return;
+          if (!files.length) {
+            hint.textContent =
+              "Bisa memilih 1 atau beberapa file video sekaligus. Semua video tersimpan permanen di browser TV dan diputar berurutan.";
+          } else if (files.length === 1) {
+            hint.textContent = "✅ 1 file video dipilih: " + files[0].name;
+          } else {
+            hint.textContent =
+              "✅ " + files.length + " file video dipilih (" + files.map((f) => f.name).join(", ") + ")";
+          }
         };
         getEl("remoteRunningTextColorPicker").oninput = function (e) {
           const picked = e.target.value;
@@ -2396,33 +2593,53 @@
             applyLogos(leftData, rightData);
           }
 
-          const localVidFile = getEl("remoteLocalVideoFile").files[0];
-          if (localVidFile) {
-            const vidId = "local_vid_" + Date.now();
-            await saveDeviceVideoBlob(vidId, localVidFile);
-            const blobUrl = URL.createObjectURL(localVidFile);
-            state.localVideoBlobUrls[vidId] = blobUrl;
-
+          const localVidFiles = getEl("remoteLocalVideoFile").files
+            ? Array.from(getEl("remoteLocalVideoFile").files)
+            : [];
+          if (localVidFiles.length > 0) {
             const times = (getEl("remoteLocalVideoTimes").value || "08:00")
               .split(/[,;\s]+/)
               .map((t) => t.trim())
               .filter(Boolean);
+            const baseTitle = getEl("remoteLocalVideoTitle").value.trim();
+            const categoryVal = getEl("remoteLocalVideoCategory").value;
+            const durationVal = Math.max(0, Number(getEl("remoteLocalVideoDuration").value || 0));
+            const addedBatch = [];
 
-            const newVid = {
-              id: vidId,
-              category: getEl("remoteLocalVideoCategory").value,
-              title: getEl("remoteLocalVideoTitle").value.trim() || localVidFile.name,
-              url: blobUrl,
-              isLocalBlob: true,
-              playTimes: times.length ? times : ["08:00"],
-              durationSec: Math.max(0, Number(getEl("remoteLocalVideoDuration").value || 0))
-            };
-            state.config.videos.push(newVid);
-            localStorage.setItem(STORAGE_KEYS.localVideos, JSON.stringify(state.config.videos));
+            for (let idx = 0; idx < localVidFiles.length; idx++) {
+              const fileObj = localVidFiles[idx];
+              const vidId = "local_vid_" + Date.now() + "_" + idx;
+              await saveDeviceVideoBlob(vidId, fileObj);
+              const blobUrl = URL.createObjectURL(fileObj);
+              state.localVideoBlobUrls[vidId] = blobUrl;
+
+              const titleText = baseTitle
+                ? (localVidFiles.length > 1 ? baseTitle + " #" + (idx + 1) : baseTitle)
+                : fileObj.name;
+
+              const newVid = {
+                id: vidId,
+                category: categoryVal,
+                title: titleText,
+                url: blobUrl,
+                isLocalBlob: true,
+                playTimes: times.length ? times : ["08:00"],
+                durationSec: durationVal
+              };
+              state.config.videos.push(newVid);
+              addedBatch.push(newVid);
+            }
+
+            const localOnly = state.config.videos.filter(function (v) { return v && v.isLocalBlob; });
+            localStorage.setItem(STORAGE_KEYS.localVideos, JSON.stringify(localOnly));
+            localStorage.setItem(STORAGE_KEYS.remoteConfig, JSON.stringify(state.config));
+            getEl("remoteLocalVideoFile").value = "";
+            renderSavedVideosList();
 
             if (getEl("remotePlayNowCheckbox").checked) {
               getEl("remoteConfigModal").classList.remove("open");
-              enqueueAndPlayVideos([newVid]);
+              broadcastCrossDeviceState();
+              enqueueAndPlayVideos(addedBatch);
               return;
             }
           }
