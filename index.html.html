@@ -285,6 +285,21 @@
       padding: calc(0.5vh * var(--tv-scale)) 1vw;
       font-size: clamp(0.78rem, calc(1.02vw * var(--tv-scale)), 1.65rem);
       letter-spacing: 2px;
+      width: 100%;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto;
+    }
+
+    body.is-fullscreen .inline-ticker-text {
+      --ticker-start: 100%;
+      --ticker-end: -100%;
+      display: inline-block;
+      white-space: nowrap;
+      transform: translateX(var(--ticker-start, 100%));
+      animation: inlineTickerScroll var(--ticker-duration, 24s) linear infinite;
     }
 
     .header-wrap,
@@ -1547,6 +1562,8 @@
         const el = getEl("inlineTickerText");
         if (el) {
           el.textContent = clean;
+          el.style.setProperty("--ticker-start", "100%");
+          el.style.setProperty("--ticker-end", "-100%");
           const dur = Math.max(16, Math.min(55, Math.round(clean.length * 0.24)));
           el.style.setProperty("--ticker-duration", dur + "s");
         }
