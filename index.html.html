@@ -1350,6 +1350,10 @@
             <input type="number" id="remoteLocalVideoDuration" value="0" min="0" />
           </div>
         </div>
+        <label class="checkbox-row" style="margin-top: 0.55rem; margin-bottom: 0;">
+          <input type="checkbox" id="remotePlayNowCheckbox" checked />
+          <span>Langsung putar di layar TV setelah disimpan</span>
+        </label>
       </div>
 
       <div class="form-group">
@@ -1415,6 +1419,10 @@
           <input type="number" id="videoDurationInput" value="0" min="0" />
         </div>
       </div>
+      <label class="checkbox-row">
+        <input type="checkbox" id="videoPlayImmediatelyCheckbox" checked />
+        <span>Langsung sambungkan &amp; putar di layar TV setelah ditambahkan</span>
+      </label>
 
       <div class="video-schedule-list" id="videoScheduleList"></div>
 
@@ -1467,6 +1475,7 @@
         slideTimer: null,
         activeVideoCategory: "daily",
         playedMinuteKeys: {},
+        knownRemoteVideoIds: null,
         videoQueue: [],
         videoPlaying: false,
         videoStopTimer: null,
@@ -1887,9 +1896,33 @@
           const res = await fetch(remoteUrl + sep + "_t=" + Date.now(), { cache: "no-store" });
           if (!res.ok) throw new Error("HTTP " + res.status);
           const data = await res.json();
+          const incomingVideos = Array.isArray(data && data.videos) ? data.videos : [];
+          let newlyAddedVideos = [];
+          if (state.knownRemoteVideoIds === null) {
+            state.knownRemoteVideoIds = {};
+            incomingVideos.forEach(function (v) {
+              if (v && v.id) state.knownRemoteVideoIds[v.id] = true;
+            });
+          } else {
+            incomingVideos.forEach(function (v) {
+              if (v && v.id && !state.knownRemoteVideoIds[v.id]) {
+                state.knownRemoteVideoIds[v.id] = true;
+                newlyAddedVideos.push(v);
+              }
+            });
+          }
+
           applyConfig(data);
           const jsonArea = getEl("remoteJsonTextarea");
           if (jsonArea) jsonArea.value = JSON.stringify(state.config, null, 2);
+
+          if (newlyAddedVideos.length > 0) {
+            if (state.videoPlaying) {
+              state.videoQueue = state.videoQueue.concat(newlyAddedVideos);
+            } else {
+              enqueueAndPlayVideos(newlyAddedVideos);
+            }
+          }
 
           if (updateStatusLabel && hintEl) {
             hintEl.style.color = "#4ade80";
@@ -2484,7 +2517,7 @@
               const durationSec = Math.max(0, Number(getEl("remoteLocalVideoDuration").value || 0));
 
               const existingLocal = JSON.parse(localStorage.getItem(STORAGE_KEYS.localVideos) || "[]");
-              existingLocal.push({
+              const addedLocalItem = {
                 id: newVidId,
                 category: cat,
                 title: title,
@@ -2492,11 +2525,26 @@
                 isLocalBlob: true,
                 playTimes: playTimes.length ? playTimes : ["08:00"],
                 durationSec: durationSec
-              });
+              };
+              existingLocal.push(addedLocalItem);
               localStorage.setItem(STORAGE_KEYS.localVideos, JSON.stringify(existingLocal));
 
               getEl("remoteLocalVideoFile").value = "";
               getEl("remoteLocalVideoTitle").value = "";
+
+              applyConfig(parsed);
+              remoteModal.classList.remove("open");
+
+              const playNow = getEl("remotePlayNowCheckbox") && getEl("remotePlayNowCheckbox").checked;
+              if (playNow) {
+                const playableItem = Object.assign({}, addedLocalItem, { url: state.localVideoBlobUrls[newVidId] });
+                if (state.videoPlaying) {
+                  state.videoQueue.push(playableItem);
+                } else {
+                  enqueueAndPlayVideos([playableItem]);
+                }
+              }
+              return;
             }
 
             applyConfig(parsed);
@@ -2623,7 +2671,7 @@
             }
 
             const existing = JSON.parse(localStorage.getItem(STORAGE_KEYS.localVideos) || "[]");
-            existing.push({
+            const addedItem = {
               id: newId,
               category: state.activeVideoCategory,
               title: title,
@@ -2631,13 +2679,27 @@
               isLocalBlob: isLocalBlob,
               playTimes: playTimes,
               durationSec: durationSec
-            });
+            };
+            existing.push(addedItem);
             localStorage.setItem(STORAGE_KEYS.localVideos, JSON.stringify(existing));
 
             fileInput.value = "";
             getEl("videoTitleInput").value = "";
             getEl("videoUrlInput").value = "";
             renderVideoModalList();
+
+            const playImmediately = getEl("videoPlayImmediatelyCheckbox") && getEl("videoPlayImmediatelyCheckbox").checked;
+            if (playImmediately) {
+              const playableItem = isLocalBlob
+                ? Object.assign({}, addedItem, { url: state.localVideoBlobUrls[newId] })
+                : addedItem;
+              videoModal.classList.remove("open");
+              if (state.videoPlaying) {
+                state.videoQueue.push(playableItem);
+              } else {
+                enqueueAndPlayVideos([playableItem]);
+              }
+            }
           } catch (err) {
             const hint = getEl("videoLocalFileHint");
             if (hint) {
