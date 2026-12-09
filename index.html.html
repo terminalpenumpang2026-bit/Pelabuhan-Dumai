@@ -335,6 +335,7 @@
       white-space: nowrap;
       flex-shrink: 0;
       letter-spacing: 0.5px;
+      z-index: 2;
     }
 
     .inline-ticker-marquee {
@@ -359,7 +360,7 @@
       text-transform: uppercase;
       color: var(--text-main);
       will-change: transform;
-      animation: inlineTickerScroll 24s linear infinite;
+      animation: inlineTickerScroll var(--ticker-duration, 24s) linear infinite;
     }
 
     .inline-ticker-wrap:hover .inline-ticker-text {
@@ -367,8 +368,8 @@
     }
 
     @keyframes inlineTickerScroll {
-      0% { transform: translateX(100%); }
-      100% { transform: translateX(-100%); }
+      0% { transform: translateX(var(--ticker-start, 100%)); }
+      100% { transform: translateX(var(--ticker-end, -100%)); }
     }
 
     header {
@@ -1120,7 +1121,7 @@
       <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; flex: 1; min-width: 0;">
         <div class="inline-ticker-wrap" id="inlineTickerWrap">
           <span class="inline-ticker-badge">INFO</span>
-          <div class="inline-ticker-marquee">
+          <div class="inline-ticker-marquee" id="inlineTickerMarquee">
             <span class="inline-ticker-text" id="inlineTickerText">SELAMAT DATANG DI TERMINAL PENUMPANG PELABUHAN DUMAI • HARAP TIBA 60 MENIT SEBELUM JADWAL KEBERANGKATAN</span>
           </div>
         </div>
@@ -1168,42 +1169,19 @@
       <div id="gsheetMasterFields">
         <div class="form-group">
           <label for="masterSheetInput">Link Google Sheets (Edit URL / Publish CSV / Sheet ID)</label>
-          <input type="text" id="masterSheetInput" placeholder="Tempel link https://docs.google.com/spreadsheets/d/... atau ID 2PACX-..." />
-          <div class="form-hint">Mendukung semua format link Google Sheets: link <strong>Publish to web (CSV)</strong>, link browser <code>.../spreadsheets/d/ID/edit</code>, atau ID langsung.</div>
+          <input type="text" id="masterSheetInput" placeholder="https://docs.google.com/spreadsheets/d/..." />
+          <div class="form-hint">Pastikan Google Sheets dapat diakses publik (Siapa saja yang memiliki link dapat melihat / Publish to web CSV).</div>
         </div>
       </div>
 
-      <div id="ptosrMasterFields" style="display:none;">
+      <div id="ptosrMasterFields" style="display: none;">
         <div class="form-group">
-          <label for="masterPtosrUrlInput">URL PTOS-R ScheduleBoard / Endpoint GetData</label>
-          <input type="text" id="masterPtosrUrlInput" value="https://ptosr.pelindo.co.id/ScheduleBoard" placeholder="https://ptosr.pelindo.co.id/ScheduleBoard" />
-          <div class="form-hint">Otomatis mengarah ke <code>/ScheduleBoard/GetData</code> &amp; <code>/ScheduleBoard/GetTerminal</code>.</div>
-        </div>
-        <div class="form-group">
-          <label for="masterTerminalSelect">Pilih Cabang / Terminal (Otomatis dari GetTerminal)</label>
-          <div style="display:flex;gap:0.45rem;">
-            <select id="masterTerminalSelect" style="flex:1;">
-              <option value="">-- Klik Muat Terminal atau isi manual di bawah --</option>
-            </select>
-            <button type="button" class="btn-secondary" id="loadPtosrTerminalsBtn" style="white-space:nowrap;">Muat Terminal</button>
-          </div>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;">
-          <div class="form-group">
-            <label for="masterKdCabangInput">Kode Cabang (`kd_cabang`)</label>
-            <input type="text" id="masterKdCabangInput" placeholder="Contoh: DMI" />
-          </div>
-          <div class="form-group">
-            <label for="masterKdTerminalInput">Kode Terminal (`kd_terminal`)</label>
-            <input type="text" id="masterKdTerminalInput" placeholder="Contoh: T01" />
-          </div>
+          <label for="ptosrEndpointInput">Endpoint API PTOS-R</label>
+          <input type="text" id="ptosrEndpointInput" value="https://ptosr.pelindo.co.id/ScheduleBoard" />
         </div>
       </div>
-
-      <div id="masterDataFeedback" class="form-hint" style="margin-top:0.65rem;padding:0.5rem 0.7rem;border-radius:8px;background:var(--bg);border:1px solid var(--border);display:none;"></div>
 
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" id="resetMasterDataBtn">Reset Default</button>
         <button type="button" class="btn-secondary" id="closeMasterDataModalBtn">Batal</button>
         <button type="button" class="btn-primary" id="saveMasterDataBtn">Simpan &amp; Muat Data</button>
       </div>
@@ -1215,16 +1193,16 @@
     <div class="modal-card" style="max-width: 560px;">
       <h3>🌐 Kontrol Jarak Jauh TV (Hemat Kuota Apps Script Free)</h3>
 
-      <div class="form-group" style="padding:0.65rem;border-radius:10px;border:1px solid rgba(56,189,248,0.4);background:rgba(56,189,248,0.08);">
-        <label for="remoteEndpointUrlInput">URL Sinkronisasi Jarak Jauh (Google Apps Script / JSON)</label>
-        <div style="display:flex;gap:0.45rem;">
-          <input type="text" id="remoteEndpointUrlInput" placeholder="https://script.google.com/macros/s/XXXX/exec" style="flex:1;" />
-          <button type="button" class="btn-secondary" id="testRemoteUrlNowBtn" style="white-space:nowrap;">🔄 Tarik Sekarang</button>
+      <div class="form-group">
+        <label for="remoteUrlInput">URL Sinkronisasi Jarak Jauh (Google Apps Script / JSON)</label>
+        <div style="display: flex; gap: 0.45rem;">
+          <input type="text" id="remoteUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
+          <button type="button" class="btn-primary" id="pullRemoteNowBtn" style="white-space: nowrap;">🔄 Tarik Sekarang</button>
         </div>
-        <div class="form-hint">Isi 1 kali di perangkat TV agar setiap perubahan di <strong>Google Sheets / Apps Script Free</strong> (teks, tema, logo, video harian/iklan) otomatis masuk ke TV tiap <strong>15 detik</strong> (aman kuota gratis) tanpa menyentuh TV.</div>
+        <div class="form-hint" id="remoteStatusHint">Isi 1 kali di perangkat TV agar setiap perubahan di Google Sheets / Apps Script Free otomatis masuk ke TV tiap 15 detik.</div>
       </div>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
         <div class="form-group">
           <label for="remoteLogoLeftFile">Logo Kiri (File Gambar Lokal)</label>
           <input type="file" id="remoteLogoLeftFile" accept="image/*" />
@@ -1235,154 +1213,74 @@
         </div>
       </div>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;">
-        <div class="form-group">
-          <label for="remoteDailyVideoFiles">Video Harian (Pilih File Lokal)</label>
-          <input type="file" id="remoteDailyVideoFiles" accept="video/mp4,video/webm,video/*" multiple />
-          <div class="form-hint" id="remoteDailyFileInfo">Tanpa URL: pilih 1 atau banyak file video harian.</div>
-        </div>
-        <div class="form-group">
-          <label for="remoteAdVideoFiles">Video Iklan (Pilih File Lokal)</label>
-          <input type="file" id="remoteAdVideoFiles" accept="video/mp4,video/webm,video/*" multiple />
-          <div class="form-hint" id="remoteAdFileInfo">Tanpa URL: pilih 1 atau banyak file video iklan.</div>
-        </div>
-      </div>
-
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;">
-        <div class="form-group">
-          <label for="remoteDailyTimesInput">Jam Tayang Video Harian</label>
-          <input type="text" id="remoteDailyTimesInput" value="08:00, 13:00" placeholder="08:00, 13:00" />
-        </div>
-        <div class="form-group">
-          <label for="remoteAdTimesInput">Jam Tayang Video Iklan</label>
-          <input type="text" id="remoteAdTimesInput" value="09:00, 15:00" placeholder="09:00, 15:00" />
-        </div>
-      </div>
-
       <div class="form-group">
-        <label for="remoteConfigEditorJson">Pengaturan Teks, Tema &amp; Konfigurasi (Bisa Diedit Langsung)</label>
-        <textarea id="remoteConfigEditorJson" rows="6"></textarea>
-        <div class="form-hint">Klik <strong>Terapkan &amp; Simpan</strong> untuk langsung menerapkan perubahan ke layar TV.</div>
+        <label for="remoteJsonTextarea">Pengaturan Teks, Tema &amp; Konfigurasi (Bisa Diedit Langsung)</label>
+        <textarea id="remoteJsonTextarea"></textarea>
       </div>
-      <div id="remoteConfigFeedback" class="form-hint" style="margin-top:0.5rem;padding:0.5rem 0.7rem;border-radius:8px;background:var(--bg);border:1px solid var(--border);display:none;"></div>
+
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" id="clearRemoteConfigBtn">Reset Default</button>
-        <button type="button" class="btn-secondary" id="closeRemoteConfigModalBtn">Tutup</button>
+        <button type="button" class="btn-secondary" id="closeRemoteConfigModalBtn">Batal</button>
         <button type="button" class="btn-primary" id="saveRemoteConfigBtn">Terapkan &amp; Simpan</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal Atur Video Terjadwal Harian -->
-  <div class="modal-backdrop" id="videoScheduleModal">
-    <div class="modal-card" style="max-width: 520px;">
-      <h3>🎬 Video Terjadwal Setiap Hari (Lebih dari 1 Video &amp; Jadwal Jam)</h3>
-      <div class="form-group">
-        <label for="videoTitleInput">Judul / Keterangan Dasar (Opsional jika banyak video)</label>
-        <input type="text" id="videoTitleInput" placeholder="Contoh: Video Keselamatan / Sambutan Pelabuhan" />
-      </div>
-      <div class="form-group">
-        <label for="videoUrlInput">URL Video (MP4 / WebM / YouTube — bisa 1 atau banyak link, 1 baris per link)</label>
-        <textarea id="videoUrlInput" rows="2" placeholder="https://contoh.com/video1.mp4&#10;https://youtu.be/..."></textarea>
-      </div>
-      <div class="form-group">
-        <label for="videoFileInput">Atau Pilih File Video Lokal (Bisa Pilih Lebih dari 1 File Sekaligus)</label>
-        <input type="file" id="videoFileInput" accept="video/mp4,video/webm,video/*" multiple />
-        <div class="form-hint" id="dailySelectedFilesInfo">Anda bisa memilih 1 atau beberapa file video sekaligus, lalu tentukan jam tayangnya.</div>
-      </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.55rem;">
-        <div class="form-group">
-          <label for="videoPlayTimeInput">Jam Tayang (Bisa Banyak, Pisah Koma)</label>
-          <input type="text" id="videoPlayTimeInput" value="08:00, 13:00" placeholder="08:00, 13:00, 17:00" />
-        </div>
-        <div class="form-group">
-          <label for="videoIntervalInput">Jeda Antar Video (Menit)</label>
-          <input type="number" id="videoIntervalInput" min="0" max="120" value="0" />
-        </div>
-        <div class="form-group">
-          <label for="videoDurationInput">Durasi (Detik, 0 = Penuh)</label>
-          <input type="number" id="videoDurationInput" min="0" max="7200" value="0" placeholder="0 = Penuh" />
-        </div>
-      </div>
-      <div class="form-hint">Isi <strong>0</strong> pada Durasi agar video diputar <strong>penuh sesuai durasi asli</strong>. Jika memilih beberapa video sekaligus dan mengisi <strong>Jeda Antar Video</strong> (misalnya <code>2</code> menit), tiap video akan dijadwalkan otomatis berurutan setiap 2 menit pada jam yang ditentukan.</div>
-      <div class="modal-actions" style="justify-content: space-between; margin-top: 0.75rem;">
-        <button type="button" class="btn-danger-xs" id="clearAllDailyVideosBtn">🗑️ Hapus Semua Harian</button>
-        <div style="display:flex;gap:0.5rem;">
-          <button type="button" class="btn-secondary" id="closeVideoModalBtn">Tutup</button>
-          <button type="button" class="btn-primary" id="addVideoScheduleBtn">+ Simpan Jadwal Harian</button>
-        </div>
-      </div>
-      <div class="video-schedule-list" id="videoScheduleList"></div>
-    </div>
-  </div>
-
-  <!-- Modal Atur Video Iklan -->
-  <div class="modal-backdrop" id="adVideoScheduleModal">
-    <div class="modal-card" style="max-width: 520px;">
-      <h3>📺 Jadwal Video Iklan Harian</h3>
-      <div class="form-group">
-        <label for="adVideoFilesInput">Pilih File Video Iklan Lokal (Bisa Banyak File Sekaligus)</label>
-        <input type="file" id="adVideoFilesInput" accept="video/mp4,video/webm,video/*" multiple />
-        <div class="form-hint" id="adSelectedFilesInfo">Belum ada file dipilih. Anda dapat memilih 5, 10, atau lebih file video sekaligus.</div>
-      </div>
-      <div class="form-group">
-        <label for="adVideoUrlsInput">Atau Tempel URL Video Iklan (1 Link per Baris)</label>
-        <textarea id="adVideoUrlsInput" rows="2" placeholder="https://contoh.com/iklan1.mp4&#10;https://youtu.be/..."></textarea>
-      </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem;">
-        <div class="form-group">
-          <label for="adMultiTimesInput">Jam Tayang (Pisah Koma)</label>
-          <input type="text" id="adMultiTimesInput" value="09:00, 13:00, 16:00" placeholder="09:00, 12:00" />
-        </div>
-        <div class="form-group">
-          <label for="adVideoIntervalInput">Jeda Antar Video (Menit)</label>
-          <input type="number" id="adVideoIntervalInput" min="0" max="120" value="0" />
-        </div>
-        <div class="form-group">
-          <label for="adVideoDurationInput">Durasi (Detik, 0=Penuh)</label>
-          <input type="number" id="adVideoDurationInput" min="0" max="3600" value="0" />
-        </div>
-      </div>
-      <div class="modal-actions" style="justify-content: space-between;">
-        <button type="button" class="btn-danger-xs" id="clearAllAdVideosBtn">🗑️ Hapus Semua Iklan</button>
-        <div style="display:flex;gap:0.5rem;">
-          <button type="button" class="btn-secondary" id="closeAdVideoModalBtn">Tutup</button>
-          <button type="button" class="btn-primary" id="addAdVideoBatchBtn">+ Simpan Jadwal Iklan Harian</button>
-        </div>
-      </div>
-      <div class="video-schedule-list" id="adVideoScheduleList"></div>
-    </div>
-  </div>
-
-  <!-- Modal Atur Logo Kiri & Kanan -->
+  <!-- Modal Atur Logo -->
   <div class="modal-backdrop" id="logoModal">
     <div class="modal-card">
-      <h3>Atur Logo Header (Kiri &amp; Kanan)</h3>
-      <label class="checkbox-row" for="removeBlackBgCheckbox">
-        <input type="checkbox" id="removeBlackBgCheckbox" checked />
-        <span>Buang Background Hitam Otomatis (untuk logo Danantara / JPG)</span>
+      <h3>🖼️ Pengaturan Logo Header</h3>
+      <div class="form-group">
+        <label for="logoLeftFileInput">Logo Kiri (File Gambar)</label>
+        <input type="file" id="logoLeftFileInput" accept="image/*" />
+      </div>
+      <div class="form-group">
+        <label for="logoRightFileInput">Logo Kanan (File Gambar)</label>
+        <input type="file" id="logoRightFileInput" accept="image/*" />
+      </div>
+      <label class="checkbox-row">
+        <input type="checkbox" id="removeBlackBgCheckbox" />
+        <span>Buang Background Hitam Otomatis (Transparan)</span>
       </label>
-      <div class="form-group">
-        <label for="leftLogoFile">Upload Logo 1 (Pojok Kiri Atas)</label>
-        <input type="file" id="leftLogoFile" accept="image/*" />
-      </div>
-      <div class="form-group">
-        <label for="leftLogoUrl">Atau Tempel URL Logo 1 (Kiri)</label>
-        <input type="text" id="leftLogoUrl" placeholder="https://contoh.com/logo-kiri.png" />
-      </div>
-      <div class="form-group">
-        <label for="rightLogoFile">Upload Logo 2 (Pojok Kanan Atas - mis. Danantara)</label>
-        <input type="file" id="rightLogoFile" accept="image/*" />
-      </div>
-      <div class="form-group">
-        <label for="rightLogoUrl">Atau Tempel URL Logo 2 (Kanan)</label>
-        <input type="text" id="rightLogoUrl" placeholder="https://contoh.com/logo-danantara.png" />
-      </div>
       <div class="modal-actions">
         <button type="button" class="btn-secondary" id="resetLogoBtn">Hapus Logo</button>
-        <button type="button" class="btn-secondary" id="cleanExistingBlackBgBtn">✨ Bersihkan Hitam Logo Aktif</button>
-        <button type="button" class="btn-secondary" id="closeLogoModalBtn">Tutup</button>
+        <button type="button" class="btn-secondary" id="closeLogoModalBtn">Batal</button>
         <button type="button" class="btn-primary" id="saveLogoBtn">Simpan Logo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Video Harian & Iklan -->
+  <div class="modal-backdrop" id="videoModal">
+    <div class="modal-card" style="max-width: 540px;">
+      <h3 id="videoModalTitle">🎬 Pengaturan Video Terjadwal</h3>
+      <div class="form-group">
+        <label for="videoTitleInput">Judul Video</label>
+        <input type="text" id="videoTitleInput" placeholder="Contoh: Video Keselamatan Penumpang" />
+      </div>
+      <div class="form-group">
+        <label for="videoLocalFileInput">Pilih File Video Lokal (MP4 / WebM) — Tanpa Perlu URL</label>
+        <input type="file" id="videoLocalFileInput" accept="video/*" />
+      </div>
+      <div class="form-group">
+        <label for="videoUrlInput">Atau Masukkan URL Video (MP4 / YouTube)</label>
+        <input type="text" id="videoUrlInput" placeholder="https://..." />
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+        <div class="form-group">
+          <label for="videoPlayTimesInput">Jam Tayang (Pisah Koma)</label>
+          <input type="text" id="videoPlayTimesInput" value="08:00, 13:00" />
+        </div>
+        <div class="form-group">
+          <label for="videoDurationInput">Durasi Detik (0 = Sampai Selesai)</label>
+          <input type="number" id="videoDurationInput" value="0" min="0" />
+        </div>
+      </div>
+
+      <div class="video-schedule-list" id="videoScheduleList"></div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="closeVideoModalBtn">Tutup</button>
+        <button type="button" class="btn-primary" id="addVideoScheduleBtn">+ Tambah Jadwal Video</button>
       </div>
     </div>
   </div>
@@ -1390,16 +1288,14 @@
   <!-- Modal Ubah Running Text -->
   <div class="modal-backdrop" id="runningTextModal">
     <div class="modal-card">
-      <h3>Ubah Running Text Informasi</h3>
+      <h3>✏️ Ubah Teks Berjalan (Running Text)</h3>
       <div class="form-group">
-        <label for="modalRunningTextInput">Ketik Teks Berjalan (Bisa Lebih dari 1 Baris / Informasi)</label>
-        <textarea id="modalRunningTextInput" rows="4" placeholder="Baris 1: Informasi keberangkatan kapal...&#10;Baris 2: Pengumuman keselamatan pelabuhan...&#10;Baris 3: Info cuaca & pasang surut..."></textarea>
-        <div class="form-hint">Tekan <strong>Enter</strong> untuk menambah baris/informasi baru (lebih dari 1 teks). Setiap baris otomatis digabung menjadi satu <em>running text</em> berjalan.</div>
+        <label for="runningTextTextarea">Isi Pengumuman / Teks Berjalan</label>
+        <textarea id="runningTextTextarea"></textarea>
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" id="resetRunningTextBtn">Default</button>
         <button type="button" class="btn-secondary" id="closeRunningTextModalBtn">Batal</button>
-        <button type="button" class="btn-primary" id="confirmRunningTextBtn">Simpan Teks</button>
+        <button type="button" class="btn-primary" id="applyRunningTextBtn">Simpan Teks</button>
       </div>
     </div>
   </div>
@@ -1408,2564 +1304,857 @@
 
   <script>
     (function () {
-      "use strict";
-
-      /* Opsional: isi URL JSON/API jarak jauh (atau pakai query ?remoteConfig=https://.../tv-config.json) */
-      var REMOTE_TV_CONFIG_URL = "";
-
-      var DEFAULT_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQy_eB-X7H5T-M1Z7v7-7Q8y9r7z3u4v5w6x7y8z9a0b1c2d3e4f5g6h7i8j9k0l1m2n3o4p/pub?output=csv";
-      var DEFAULT_RUNNING_TEXT = "SELAMAT DATANG DI TERMINAL PENUMPANG PELABUHAN DUMAI • HARAP TIBA 60 MENIT SEBELUM JADWAL KEBERANGKATAN";
-      var MASTER_DATA_STORAGE_KEY = "dumai_master_data_source_v1";
-      var RUNNING_TEXT_STORAGE_KEY = "dumai_running_text_v1";
-      var LOGO_LEFT_KEY = "dumai_header_logo_left_v1";
-      var LOGO_RIGHT_KEY = "dumai_header_logo_right_v1";
-      var VIDEO_SCHEDULE_KEY = "dumai_video_schedules_v1";
-      var THEME_STORAGE_KEY = "dumai_theme_dark_v1";
-      var REMOTE_CONFIG_STORAGE_KEY = "dumai_remote_config_url_v1";
-      var INLINE_REMOTE_CONFIG_KEY = "dumai_inline_remote_config_v1";
-      var ROWS_PER_SLIDE = 8;
-      var SLIDE_INTERVAL_MS = 8000;
-      var REMOTE_SYNC_INTERVAL_MS = 15000;
-
-      function getDefaultInlineRemoteConfig() {
-        return {
-          themeDark: true,
-          runningText: DEFAULT_RUNNING_TEXT,
-          videos: []
-        };
-      }
-
-      function loadInlineRemoteConfig() {
-        try {
-          var raw = localStorage.getItem(INLINE_REMOTE_CONFIG_KEY);
-          if (raw) {
-            var parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === "object") {
-              return Object.assign(getDefaultInlineRemoteConfig(), parsed);
-            }
-          }
-        } catch (e) {}
-        return getDefaultInlineRemoteConfig();
-      }
-
-      var state = {
-        headers: ["Nama Kapal", "Destinasi", "EST. Datang", "EST. Berangkat", "Gate / Line", "Status Keberangkatan"],
-        rows: [],
-        currentSlide: 0,
-        lastSignature: "",
-        lastRemoteConfigSig: "",
-        isFetching: false,
-        isRemoteSyncing: false,
-        activeVideoScheduleId: null,
-        activeVideoTimer: null,
-        videoQueue: [],
-        playedTodayKeys: {}
+      const STORAGE_KEYS = {
+        sheetUrl: "dumai_master_sheet_url_v2",
+        sourceType: "dumai_master_source_type_v2",
+        ptosrUrl: "dumai_master_ptosr_url_v2",
+        remoteUrl: "dumai_remote_config_url_v2",
+        remoteConfig: "dumai_remote_config_data_v2",
+        themeDark: "dumai_theme_dark_v2",
+        logoLeft: "dumai_logo_left_v2",
+        logoRight: "dumai_logo_right_v2",
+        runningText: "dumai_running_text_v2",
+        localVideos: "dumai_local_videos_v2"
       };
 
-      function getActiveRemoteConfigUrl() {
-        try {
-          var params = new URLSearchParams(window.location.search || "");
-          var qUrl = (params.get("remoteConfig") || params.get("config") || "").trim();
-          if (qUrl) {
-            localStorage.setItem(REMOTE_CONFIG_STORAGE_KEY, qUrl);
-            return qUrl;
-          }
-        } catch (e) {}
-        if (REMOTE_TV_CONFIG_URL && REMOTE_TV_CONFIG_URL.trim()) {
-          return REMOTE_TV_CONFIG_URL.trim();
+      const DEFAULT_RUNNING_TEXT =
+        "SELAMAT DATANG DI TERMINAL PENUMPANG PELABUHAN DUMAI • HARAP TIBA 60 MENIT SEBELUM JADWAL KEBERANGKATAN";
+
+      const state = {
+        rows: [],
+        currentPage: 0,
+        pageSize: 10,
+        slideTimer: null,
+        activeVideoCategory: "daily",
+        playedMinuteKeys: {},
+        videoPlaying: false,
+        videoStopTimer: null,
+        config: {
+          themeDark: true,
+          runningText: DEFAULT_RUNNING_TEXT,
+          logoLeftUrl: "",
+          logoRightUrl: "",
+          videos: []
         }
-        try {
-          return (localStorage.getItem(REMOTE_CONFIG_STORAGE_KEY) || "").trim();
-        } catch (e) {
-          return "";
-        }
+      };
+
+      function getEl(id) {
+        return document.getElementById(id);
       }
 
-      function loadMasterDataConfig() {
-        try {
-          var raw = localStorage.getItem(MASTER_DATA_STORAGE_KEY);
-          if (raw) {
-            var parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === "object") {
-              return {
-                type: parsed.type === "ptosr" ? "ptosr" : "gsheet",
-                sheetValue: parsed.sheetValue || DEFAULT_SHEET_CSV_URL,
-                ptosrUrl: parsed.ptosrUrl || "https://ptosr.pelindo.co.id/ScheduleBoard",
-                kdCabang: parsed.kdCabang || "",
-                kdTerminal: parsed.kdTerminal || ""
-              };
+      function escapeHtml(val) {
+        return String(val || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function sanitizeLogoSrc(src) {
+        if (!src || typeof src !== "string") return "";
+        const trimmed = src.trim();
+        if (!trimmed || trimmed.indexOf("data:image/svg+xml") === 0) return "";
+        return trimmed;
+      }
+
+      function renderLogoSlot(slotId, src) {
+        const slot = getEl(slotId);
+        if (!slot) return;
+        const safeSrc = sanitizeLogoSrc(src);
+        if (!safeSrc) {
+          slot.innerHTML = "";
+          return;
+        }
+        const img = document.createElement("img");
+        img.alt = "Logo Pelabuhan Dumai";
+        img.onerror = function () {
+          slot.innerHTML = "";
+        };
+        img.src = safeSrc;
+        slot.innerHTML = "";
+        slot.appendChild(img);
+      }
+
+      function updateRunningTextAnimation(text) {
+        const textEl = getEl("inlineTickerText");
+        const marqueeEl = getEl("inlineTickerMarquee");
+        if (!textEl || !marqueeEl) return;
+
+        const cleanText = (text && String(text).trim())
+          ? String(text).replace(/\s*\n+\s*/g, " • ").trim()
+          : DEFAULT_RUNNING_TEXT;
+
+        const textChanged = textEl.textContent !== cleanText;
+        if (textChanged) {
+          textEl.textContent = cleanText;
+        }
+
+        function measureAndApply() {
+          const boxWidth = marqueeEl.getBoundingClientRect().width || marqueeEl.clientWidth || window.innerWidth;
+          const textWidth = textEl.getBoundingClientRect().width || textEl.scrollWidth || cleanText.length * 10;
+          const startPx = Math.ceil(boxWidth) + 12;
+          const endPx = -(Math.ceil(textWidth) + 16);
+          const totalTravel = Math.max(300, startPx - endPx);
+          const durationSec = Math.max(12, Math.round(totalTravel / 90));
+
+          const prevStart = textEl.style.getPropertyValue("--ticker-start");
+          const prevEnd = textEl.style.getPropertyValue("--ticker-end");
+          const nextStart = startPx + "px";
+          const nextEnd = endPx + "px";
+
+          if (textChanged || prevStart !== nextStart || prevEnd !== nextEnd) {
+            textEl.style.setProperty("--ticker-start", nextStart);
+            textEl.style.setProperty("--ticker-end", nextEnd);
+            textEl.style.setProperty("--ticker-duration", durationSec + "s");
+
+            if (textChanged) {
+              textEl.style.animation = "none";
+              void textEl.offsetWidth;
+              textEl.style.animation = "";
             }
           }
-        } catch (e) {}
-        return {
-          type: "gsheet",
-          sheetValue: DEFAULT_SHEET_CSV_URL,
-          ptosrUrl: "https://ptosr.pelindo.co.id/ScheduleBoard",
-          kdCabang: "",
-          kdTerminal: ""
-        };
-      }
-
-      function buildSheetEndpoints(inputVal) {
-        var raw = String(inputVal || "").trim();
-        if (!raw) raw = DEFAULT_SHEET_CSV_URL;
-
-        var pubMatch = raw.match(/\/spreadsheets\/d\/e\/([a-zA-Z0-9-_]+)/);
-        if (pubMatch) {
-          var gidMatch = raw.match(/[?&]gid=([0-9]+)/);
-          var gid = gidMatch ? gidMatch[1] : "0";
-          return {
-            csvUrl: "https://docs.google.com/spreadsheets/d/e/" + pubMatch[1] + "/pub?output=csv&gid=" + gid,
-            gvizBase: "https://docs.google.com/spreadsheets/d/e/" + pubMatch[1] + "/gviz/tq?gid=" + gid
-          };
         }
 
-        var idMatch = raw.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-        var sheetId = idMatch ? idMatch[1] : raw;
-        var gidMatch2 = raw.match(/[?&]gid=([0-9]+)/);
-        var gid2 = gidMatch2 ? gidMatch2[1] : "0";
+        requestAnimationFrame(function () {
+          measureAndApply();
+          setTimeout(measureAndApply, 120);
+        });
+      }
 
-        return {
-          csvUrl: "https://docs.google.com/spreadsheets/d/" + sheetId + "/export?format=csv&gid=" + gid2,
-          gvizBase: "https://docs.google.com/spreadsheets/d/" + sheetId + "/gviz/tq?gid=" + gid2
-        };
+      function applyTheme(isDark) {
+        const dark = Boolean(isDark);
+        document.body.classList.toggle("dark-mode", dark);
+        const btn = getEl("themeToggleBtn");
+        if (btn) {
+          btn.textContent = dark ? "☀️ Mode Terang" : "🌙 Mode Gelap";
+        }
+        try {
+          localStorage.setItem(STORAGE_KEYS.themeDark, String(dark));
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      function applyConfig(cfg) {
+        state.config = Object.assign({}, state.config, cfg || {});
+        try {
+          localStorage.setItem(STORAGE_KEYS.remoteConfig, JSON.stringify(state.config));
+        } catch (err) {
+          console.error(err);
+        }
+
+        applyTheme(state.config.themeDark);
+        updateRunningTextAnimation(state.config.runningText || localStorage.getItem(STORAGE_KEYS.runningText));
+
+        const leftSrc = state.config.logoLeftUrl || localStorage.getItem(STORAGE_KEYS.logoLeft) || "";
+        const rightSrc = state.config.logoRightUrl || localStorage.getItem(STORAGE_KEYS.logoRight) || "";
+        renderLogoSlot("headerLogoLeft", leftSrc);
+        renderLogoSlot("headerLogoRight", rightSrc);
+      }
+
+      function classifyStatusBadge(statusText) {
+        const upper = String(statusText || "").toUpperCase();
+        if (!upper || upper === "-") return "status-neutral";
+        if (upper.includes("DEBARKASI") || upper.includes("BOARDING") || upper.includes("SANDAR") || upper.includes("BERANGKAT")) {
+          return "status-ok";
+        }
+        if (upper.includes("CHECK IN") || upper.includes("PERSIAPAN") || upper.includes("TUNDA") || upper.includes("DELAY")) {
+          return "status-prep";
+        }
+        if (upper.includes("BATAL") || upper.includes("CANCEL")) {
+          return "status-warn";
+        }
+        return "status-info";
+      }
+
+      function renderTablePage() {
+        const tbody = getEl("scheduleTableBody");
+        const emptyMsg = getEl("emptyMsg");
+        const pageBadge = getEl("slidePageBadge");
+        const totalEl = getEl("statTableCount");
+        const activeEl = getEl("statActiveCount");
+        if (!tbody) return;
+
+        const rows = state.rows;
+        if (totalEl) totalEl.textContent = String(rows.length);
+
+        const activeCount = rows.filter(function (r) {
+          const st = String(r.status || "").toUpperCase();
+          return st && st !== "-" && !st.includes("BATAL");
+        }).length;
+        if (activeEl) activeEl.textContent = String(activeCount);
+
+        if (!rows.length) {
+          tbody.innerHTML = "";
+          if (emptyMsg) emptyMsg.style.display = "block";
+          if (pageBadge) pageBadge.classList.remove("visible");
+          return;
+        }
+
+        if (emptyMsg) emptyMsg.style.display = "none";
+
+        const totalPages = Math.max(1, Math.ceil(rows.length / state.pageSize));
+        if (state.currentPage >= totalPages) state.currentPage = 0;
+
+        const startIdx = state.currentPage * state.pageSize;
+        const pageRows = rows.slice(startIdx, startIdx + state.pageSize);
+
+        tbody.classList.remove("slide-animate");
+        void tbody.offsetWidth;
+        tbody.classList.add("slide-animate");
+
+        tbody.innerHTML = pageRows.map(function (item) {
+          const badgeClass = classifyStatusBadge(item.status);
+          return (
+            "<tr>" +
+            '<td><span class="ship-name">' + escapeHtml(item.shipName) + "</span></td>" +
+            "<td>" + escapeHtml(item.destination) + "</td>" +
+            "<td>" + escapeHtml(item.eta) + "</td>" +
+            "<td>" + escapeHtml(item.etd) + "</td>" +
+            '<td><span class="gate-pill">' + escapeHtml(item.gate) + "</span></td>" +
+            '<td><span class="status-badge ' + badgeClass + '">' + escapeHtml(item.status) + "</span></td>" +
+            "</tr>"
+          );
+        }).join("");
+
+        if (pageBadge) {
+          if (totalPages > 1) {
+            pageBadge.textContent = "Halaman " + (state.currentPage + 1) + " / " + totalPages;
+            pageBadge.classList.add("visible");
+          } else {
+            pageBadge.classList.remove("visible");
+          }
+        }
+      }
+
+      function parseCsvRows(text) {
+        const lines = text.split(/\r?\n/).filter(function (l) { return l.trim().length > 0; });
+        if (lines.length < 2) return [];
+
+        function splitCsv(line) {
+          const out = [];
+          let cur = "";
+          let quote = false;
+          for (let i = 0; i < line.length; i++) {
+            const c = line[i];
+            if (c === '"') {
+              if (quote && line[i + 1] === '"') {
+                cur += '"';
+                i++;
+              } else {
+                quote = !quote;
+              }
+            } else if (c === "," && !quote) {
+              out.push(cur.trim());
+              cur = "";
+            } else {
+              cur += c;
+            }
+          }
+          out.push(cur.trim());
+          return out;
+        }
+
+        const headers = splitCsv(lines[0]).map(function (h) { return h.toLowerCase(); });
+        const hasOriginCol = headers.some(function (h) { return h.includes("asal"); });
+
+        const parsed = [];
+        for (let i = 1; i < lines.length; i++) {
+          const cols = splitCsv(lines[i]);
+          if (!cols.some(Boolean)) continue;
+
+          if (hasOriginCol && cols.length >= 7) {
+            parsed.push({
+              shipName: cols[0] || "-",
+              origin: cols[1] || "-",
+              destination: cols[2] || "-",
+              eta: cols[3] || "-",
+              etd: cols[4] || "-",
+              gate: cols[5] || "-",
+              status: cols[6] || "-"
+            });
+          } else {
+            parsed.push({
+              shipName: cols[0] || "-",
+              destination: cols[1] || "-",
+              eta: cols[2] || "-",
+              etd: cols[3] || "-",
+              gate: cols[4] || "-",
+              status: cols[5] || "-"
+            });
+          }
+        }
+        return parsed;
+      }
+
+      function normalizeSheetCsvUrl(rawInput) {
+        const val = String(rawInput || "").trim();
+        if (!val) return "";
+        if (val.includes("output=csv") || val.includes("format=csv")) return val;
+
+        const idMatch = val.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+        const sheetId = idMatch ? idMatch[1] : (/^[a-zA-Z0-9-_]{20,}$/.test(val) ? val : "");
+        if (sheetId) {
+          const gidMatch = val.match(/[?&]gid=(\d+)/);
+          const gid = gidMatch ? gidMatch[1] : "0";
+          return "https://docs.google.com/spreadsheets/d/" + sheetId + "/export?format=csv&gid=" + gid;
+        }
+        return val;
+      }
+
+      async function loadMasterSchedule() {
+        const sourceType = localStorage.getItem(STORAGE_KEYS.sourceType) || "gsheet";
+        try {
+          if (sourceType === "ptosr") {
+            const endpoint = localStorage.getItem(STORAGE_KEYS.ptosrUrl) || "https://ptosr.pelindo.co.id/ScheduleBoard";
+            const res = await fetch(endpoint, { cache: "no-store" });
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            const json = await res.json();
+            const list = Array.isArray(json) ? json : (json.data || []);
+            state.rows = list.map(function (r) {
+              return {
+                shipName: r.vesselName || r.namaKapal || "-",
+                destination: r.destination || r.destinasi || "-",
+                eta: r.eta || r.estDatang || "-",
+                etd: r.etd || r.estBerangkat || "-",
+                gate: r.gate || r.line || "-",
+                status: r.status || "-"
+              };
+            });
+          } else {
+            const rawSheet = localStorage.getItem(STORAGE_KEYS.sheetUrl) || "";
+            const csvUrl = normalizeSheetCsvUrl(rawSheet);
+            if (!csvUrl) {
+              renderTablePage();
+              return;
+            }
+            const sep = csvUrl.includes("?") ? "&" : "?";
+            const res = await fetch(csvUrl + sep + "_t=" + Date.now(), { cache: "no-store" });
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            const text = await res.text();
+            state.rows = parseCsvRows(text);
+          }
+          renderTablePage();
+        } catch (err) {
+          console.error("Gagal memuat jadwal:", err);
+        }
+      }
+
+      async function syncRemoteConfig(updateStatusLabel) {
+        const remoteUrl = (localStorage.getItem(STORAGE_KEYS.remoteUrl) || "").trim();
+        const hintEl = getEl("remoteStatusHint");
+        if (!remoteUrl) return;
+
+        try {
+          const sep = remoteUrl.includes("?") ? "&" : "?";
+          const res = await fetch(remoteUrl + sep + "_t=" + Date.now(), { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const data = await res.json();
+          applyConfig(data);
+          const jsonArea = getEl("remoteJsonTextarea");
+          if (jsonArea) jsonArea.value = JSON.stringify(state.config, null, 2);
+
+          if (updateStatusLabel && hintEl) {
+            hintEl.style.color = "#4ade80";
+            hintEl.textContent = "✅ Terhubung! Data dari Google Apps Script / JSON berhasil dimuat.";
+          }
+        } catch (err) {
+          console.error("Gagal sinkron jarak jauh:", err);
+          if (updateStatusLabel && hintEl) {
+            hintEl.style.color = "#f87171";
+            hintEl.textContent = "❌ Gagal terhubung: " + err.message;
+          }
+        }
+      }
+
+      function getAllScheduledVideos() {
+        let localList = [];
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.localVideos);
+          if (raw) localList = JSON.parse(raw);
+        } catch (err) {
+          console.error(err);
+        }
+        const remoteList = Array.isArray(state.config.videos) ? state.config.videos : [];
+        return remoteList.concat(localList);
+      }
+
+      function extractYoutubeId(url) {
+        const m = String(url || "").match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{6,})/);
+        return m ? m[1] : "";
+      }
+
+      function stopScheduledVideo() {
+        const panel = getEl("scheduledVideoPanel");
+        const mount = getEl("scheduledVideoMount");
+        const unmuteBtn = getEl("scheduledVideoUnmuteBtn");
+        if (state.videoStopTimer) {
+          clearTimeout(state.videoStopTimer);
+          state.videoStopTimer = null;
+        }
+        if (mount) mount.innerHTML = "";
+        if (panel) panel.classList.remove("active");
+        if (unmuteBtn) unmuteBtn.classList.remove("visible");
+        state.videoPlaying = false;
+      }
+
+      function playScheduledVideo(videoObj) {
+        const panel = getEl("scheduledVideoPanel");
+        const mount = getEl("scheduledVideoMount");
+        const unmuteBtn = getEl("scheduledVideoUnmuteBtn");
+        if (!panel || !mount || !videoObj || !videoObj.url) return;
+
+        stopScheduledVideo();
+        state.videoPlaying = true;
+        panel.classList.add("active");
+
+        const ytId = extractYoutubeId(videoObj.url);
+        if (ytId) {
+          const iframe = document.createElement("iframe");
+          iframe.src = "https://www.youtube.com/embed/" + ytId + "?autoplay=1&rel=0";
+          iframe.allow = "autoplay; encrypted-media; fullscreen";
+          iframe.allowFullscreen = true;
+          mount.appendChild(iframe);
+        } else {
+          const videoEl = document.createElement("video");
+          videoEl.src = videoObj.url;
+          videoEl.autoplay = true;
+          videoEl.playsInline = true;
+          videoEl.controls = false;
+          videoEl.onended = stopScheduledVideo;
+          videoEl.onerror = stopScheduledVideo;
+          mount.appendChild(videoEl);
+
+          videoEl.play().catch(function () {
+            videoEl.muted = true;
+            videoEl.play().catch(stopScheduledVideo);
+            if (unmuteBtn) {
+              unmuteBtn.classList.add("visible");
+              unmuteBtn.onclick = function () {
+                videoEl.muted = false;
+                unmuteBtn.classList.remove("visible");
+              };
+            }
+          });
+        }
+
+        const dur = Number(videoObj.durationSec || 0);
+        if (dur > 0) {
+          state.videoStopTimer = setTimeout(stopScheduledVideo, dur * 1000);
+        }
+      }
+
+      function checkVideoSchedule() {
+        if (state.videoPlaying) return;
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const nowTime = hh + ":" + mm;
+        const dayKey = now.toDateString() + "_" + nowTime;
+
+        if (state.playedMinuteKeys[dayKey]) return;
+
+        const allVideos = getAllScheduledVideos();
+        for (let i = 0; i < allVideos.length; i++) {
+          const v = allVideos[i];
+          const times = Array.isArray(v.playTimes) ? v.playTimes : [];
+          if (times.some(function (t) { return String(t).trim() === nowTime; })) {
+            state.playedMinuteKeys[dayKey] = true;
+            playScheduledVideo(v);
+            break;
+          }
+        }
+      }
+
+      function updateLiveClock() {
+        const clockEl = getEl("liveClock");
+        const now = new Date();
+        if (clockEl) {
+          const datePart = now.toLocaleDateString("id-ID", {
+            weekday: "long",
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+          });
+          const timePart = now.toLocaleTimeString("id-ID", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit"
+          });
+          clockEl.textContent = datePart + " • " + timePart + " WIB";
+        }
+        checkVideoSchedule();
+      }
+
+      async function loadWeatherDumai() {
+        try {
+          const url = "https://api.open-meteo.com/v1/forecast?latitude=1.667&longitude=101.45&current=temperature_2m&timezone=Asia%2FJakarta";
+          const res = await fetch(url);
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data && data.current && typeof data.current.temperature_2m === "number") {
+            const tempEl = getEl("statWeather");
+            if (tempEl) tempEl.textContent = "⛅ " + Math.round(data.current.temperature_2m) + "°C";
+          }
+        } catch (err) {
+          console.warn(err);
+        }
+      }
+
+      function processImageFile(file, removeBlackBg) {
+        return new Promise(function (resolve, reject) {
+          const reader = new FileReader();
+          reader.onerror = function () { reject(reader.error); };
+          reader.onload = function () {
+            if (!removeBlackBg) {
+              resolve(reader.result);
+              return;
+            }
+            const img = new Image();
+            img.onload = function () {
+              const canvas = document.createElement("canvas");
+              canvas.width = img.width;
+              canvas.height = img.height;
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0);
+              const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              const px = imgData.data;
+              for (let i = 0; i < px.length; i += 4) {
+                if (px[i] < 35 && px[i + 1] < 35 && px[i + 2] < 35) {
+                  px[i + 3] = 0;
+                }
+              }
+              ctx.putImageData(imgData, 0, 0);
+              resolve(canvas.toDataURL("image/png"));
+            };
+            img.onerror = function () { resolve(reader.result); };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function renderVideoModalList() {
+        const listEl = getEl("videoScheduleList");
+        if (!listEl) return;
+        let localList = [];
+        try {
+          localList = JSON.parse(localStorage.getItem(STORAGE_KEYS.localVideos) || "[]");
+        } catch (err) {
+          localList = [];
+        }
+        const filtered = localList.filter(function (v) {
+          return v.category === state.activeVideoCategory;
+        });
+
+        if (!filtered.length) {
+          listEl.innerHTML = '<div class="form-hint">Belum ada jadwal video lokal pada kategori ini.</div>';
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(function (item) {
+          return (
+            '<div class="video-schedule-item">' +
+            '<div class="video-schedule-item-info">' +
+            '<div class="video-schedule-item-title">' + escapeHtml(item.title) + "</div>" +
+            '<div class="video-schedule-item-meta">Jam: ' + escapeHtml((item.playTimes || []).join(", ")) + "</div>" +
+            "</div>" +
+            '<button type="button" class="btn-danger-xs" data-del-vid="' + escapeHtml(item.id) + '">Hapus</button>' +
+            "</div>"
+          );
+        }).join("");
+
+        listEl.querySelectorAll("[data-del-vid]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const targetId = btn.getAttribute("data-del-vid");
+            const updated = localList.filter(function (v) { return v.id !== targetId; });
+            localStorage.setItem(STORAGE_KEYS.localVideos, JSON.stringify(updated));
+            renderVideoModalList();
+          });
+        });
+      }
+
+      function toggleFullscreenMode() {
+        const docEl = document.documentElement;
+        if (!document.fullscreenElement && !document.body.classList.contains("pseudo-fullscreen")) {
+          if (docEl.requestFullscreen) {
+            docEl.requestFullscreen().catch(function () {
+              document.body.classList.add("pseudo-fullscreen", "is-fullscreen");
+            });
+          } else {
+            document.body.classList.add("pseudo-fullscreen", "is-fullscreen");
+          }
+        } else {
+          if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen();
+          }
+          document.body.classList.remove("pseudo-fullscreen", "is-fullscreen");
+        }
+      }
+
+      function bindUiEvents() {
+        getEl("fullscreenToggleBtn").addEventListener("click", toggleFullscreenMode);
+        document.addEventListener("fullscreenchange", function () {
+          const isFs = Boolean(document.fullscreenElement);
+          document.body.classList.toggle("is-fullscreen", isFs);
+          updateRunningTextAnimation(state.config.runningText);
+        });
+
+        getEl("themeToggleBtn").addEventListener("click", function () {
+          const nextDark = !document.body.classList.contains("dark-mode");
+          state.config.themeDark = nextDark;
+          applyTheme(nextDark);
+        });
+
+        getEl("manualRefreshBtn").addEventListener("click", function () {
+          loadMasterSchedule();
+          syncRemoteConfig(false);
+          updateRunningTextAnimation(state.config.runningText);
+        });
+
+        // Master Data Modal
+        const masterModal = getEl("masterDataModal");
+        const sourceSelect = getEl("masterSourceType");
+        sourceSelect.addEventListener("change", function () {
+          const isPtosr = sourceSelect.value === "ptosr";
+          getEl("gsheetMasterFields").style.display = isPtosr ? "none" : "block";
+          getEl("ptosrMasterFields").style.display = isPtosr ? "block" : "none";
+        });
+
+        getEl("openMasterDataModalBtn").addEventListener("click", function () {
+          sourceSelect.value = localStorage.getItem(STORAGE_KEYS.sourceType) || "gsheet";
+          sourceSelect.dispatchEvent(new Event("change"));
+          getEl("masterSheetInput").value = localStorage.getItem(STORAGE_KEYS.sheetUrl) || "";
+          masterModal.classList.add("open");
+        });
+
+        getEl("closeMasterDataModalBtn").addEventListener("click", function () {
+          masterModal.classList.remove("open");
+        });
+
+        getEl("saveMasterDataBtn").addEventListener("click", function () {
+          localStorage.setItem(STORAGE_KEYS.sourceType, sourceSelect.value);
+          localStorage.setItem(STORAGE_KEYS.sheetUrl, getEl("masterSheetInput").value.trim());
+          localStorage.setItem(STORAGE_KEYS.ptosrUrl, getEl("ptosrEndpointInput").value.trim());
+          masterModal.classList.remove("open");
+          loadMasterSchedule();
+        });
+
+        // Remote Control Modal
+        const remoteModal = getEl("remoteConfigModal");
+        getEl("openRemoteConfigModalBtn").addEventListener("click", function () {
+          getEl("remoteUrlInput").value = localStorage.getItem(STORAGE_KEYS.remoteUrl) || "";
+          getEl("remoteJsonTextarea").value = JSON.stringify(state.config, null, 2);
+          remoteModal.classList.add("open");
+        });
+
+        getEl("closeRemoteConfigModalBtn").addEventListener("click", function () {
+          remoteModal.classList.remove("open");
+        });
+
+        getEl("pullRemoteNowBtn").addEventListener("click", function () {
+          const url = getEl("remoteUrlInput").value.trim();
+          localStorage.setItem(STORAGE_KEYS.remoteUrl, url);
+          syncRemoteConfig(true);
+        });
+
+        getEl("saveRemoteConfigBtn").addEventListener("click", async function () {
+          try {
+            const url = getEl("remoteUrlInput").value.trim();
+            localStorage.setItem(STORAGE_KEYS.remoteUrl, url);
+
+            const parsed = JSON.parse(getEl("remoteJsonTextarea").value || "{}");
+            const leftFile = getEl("remoteLogoLeftFile").files[0];
+            const rightFile = getEl("remoteLogoRightFile").files[0];
+
+            if (leftFile) {
+              const dataUrl = await processImageFile(leftFile, false);
+              localStorage.setItem(STORAGE_KEYS.logoLeft, dataUrl);
+              parsed.logoLeftUrl = dataUrl;
+            }
+            if (rightFile) {
+              const dataUrl = await processImageFile(rightFile, false);
+              localStorage.setItem(STORAGE_KEYS.logoRight, dataUrl);
+              parsed.logoRightUrl = dataUrl;
+            }
+
+            applyConfig(parsed);
+            remoteModal.classList.remove("open");
+          } catch (err) {
+            const hintEl = getEl("remoteStatusHint");
+            if (hintEl) {
+              hintEl.style.color = "#f87171";
+              hintEl.textContent = "❌ Format JSON tidak valid: " + err.message;
+            }
+          }
+        });
+
+        // Logo Modal
+        const logoModal = getEl("logoModal");
+        getEl("openLogoModalBtn").addEventListener("click", function () {
+          logoModal.classList.add("open");
+        });
+        getEl("closeLogoModalBtn").addEventListener("click", function () {
+          logoModal.classList.remove("open");
+        });
+        getEl("resetLogoBtn").addEventListener("click", function () {
+          localStorage.removeItem(STORAGE_KEYS.logoLeft);
+          localStorage.removeItem(STORAGE_KEYS.logoRight);
+          state.config.logoLeftUrl = "";
+          state.config.logoRightUrl = "";
+          applyConfig(state.config);
+          logoModal.classList.remove("open");
+        });
+        getEl("saveLogoBtn").addEventListener("click", async function () {
+          const stripBlack = getEl("removeBlackBgCheckbox").checked;
+          const fLeft = getEl("logoLeftFileInput").files[0];
+          const fRight = getEl("logoRightFileInput").files[0];
+          if (fLeft) {
+            const urlL = await processImageFile(fLeft, stripBlack);
+            localStorage.setItem(STORAGE_KEYS.logoLeft, urlL);
+            state.config.logoLeftUrl = urlL;
+          }
+          if (fRight) {
+            const urlR = await processImageFile(fRight, stripBlack);
+            localStorage.setItem(STORAGE_KEYS.logoRight, urlR);
+            state.config.logoRightUrl = urlR;
+          }
+          applyConfig(state.config);
+          logoModal.classList.remove("open");
+        });
+
+        // Video Modal
+        const videoModal = getEl("videoModal");
+        getEl("openVideoModalBtn").addEventListener("click", function () {
+          state.activeVideoCategory = "daily";
+          getEl("videoModalTitle").textContent = "🎬 Pengaturan Video Harian";
+          renderVideoModalList();
+          videoModal.classList.add("open");
+        });
+        getEl("openAdVideoModalBtn").addEventListener("click", function () {
+          state.activeVideoCategory = "ad";
+          getEl("videoModalTitle").textContent = "📺 Pengaturan Video Iklan";
+          renderVideoModalList();
+          videoModal.classList.add("open");
+        });
+        getEl("closeVideoModalBtn").addEventListener("click", function () {
+          videoModal.classList.remove("open");
+        });
+        getEl("addVideoScheduleBtn").addEventListener("click", function () {
+          const title = getEl("videoTitleInput").value.trim() || "Tayangan Video";
+          const file = getEl("videoLocalFileInput").files[0];
+          let videoUrl = getEl("videoUrlInput").value.trim();
+          if (file) {
+            videoUrl = URL.createObjectURL(file);
+          }
+          if (!videoUrl) {
+            const listEl = getEl("videoScheduleList");
+            if (listEl) {
+              listEl.insertAdjacentHTML(
+                "afterbegin",
+                '<div class="form-hint" style="color:#f87171;">Pilih file video lokal atau isi URL video terlebih dahulu.</div>'
+              );
+            }
+            return;
+          }
+          const playTimes = getEl("videoPlayTimesInput").value
+            .split(",")
+            .map(function (t) { return t.trim(); })
+            .filter(Boolean);
+          const durationSec = Math.max(0, Number(getEl("videoDurationInput").value || 0));
+
+          const existing = JSON.parse(localStorage.getItem(STORAGE_KEYS.localVideos) || "[]");
+          existing.push({
+            id: "vid_" + Date.now(),
+            category: state.activeVideoCategory,
+            title: title,
+            url: videoUrl,
+            playTimes: playTimes,
+            durationSec: durationSec
+          });
+          localStorage.setItem(STORAGE_KEYS.localVideos, JSON.stringify(existing));
+          renderVideoModalList();
+        });
+
+        // Running Text Modal
+        const rtModal = getEl("runningTextModal");
+        getEl("saveRunningTextBtn").addEventListener("click", function () {
+          getEl("runningTextTextarea").value =
+            state.config.runningText || localStorage.getItem(STORAGE_KEYS.runningText) || DEFAULT_RUNNING_TEXT;
+          rtModal.classList.add("open");
+        });
+        getEl("closeRunningTextModalBtn").addEventListener("click", function () {
+          rtModal.classList.remove("open");
+        });
+        getEl("applyRunningTextBtn").addEventListener("click", function () {
+          const newText = getEl("runningTextTextarea").value.trim() || DEFAULT_RUNNING_TEXT;
+          localStorage.setItem(STORAGE_KEYS.runningText, newText);
+          state.config.runningText = newText;
+          updateRunningTextAnimation(newText);
+          rtModal.classList.remove("open");
+        });
+
+        window.addEventListener("resize", function () {
+          updateRunningTextAnimation(state.config.runningText);
+        });
+
+        if (window.ResizeObserver && getEl("inlineTickerMarquee")) {
+          const tickerObserver = new ResizeObserver(function () {
+            updateRunningTextAnimation(state.config.runningText);
+          });
+          tickerObserver.observe(getEl("inlineTickerMarquee"));
+        }
+
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(function () {
+            updateRunningTextAnimation(state.config.runningText);
+          });
+        }
       }
 
       function initDashboard() {
         try {
-          var autoUpdateToast = document.getElementById("autoUpdateToast");
-          var lastKnownScriptFingerprint = "";
-          var isReloadScheduledForUpdate = false;
-
-          function showAutoUpdateNotice(msg) {
-            if (!autoUpdateToast) return;
-            autoUpdateToast.textContent = msg || "🔄 Pembaruan data/tampilan terdeteksi...";
-            autoUpdateToast.classList.add("visible");
-            clearTimeout(showAutoUpdateNotice._t);
-            showAutoUpdateNotice._t = setTimeout(function () {
-              autoUpdateToast.classList.remove("visible");
-            }, 3500);
+          const urlParams = new URLSearchParams(window.location.search);
+          const queryRemote = urlParams.get("remoteConfig");
+          if (queryRemote) {
+            localStorage.setItem(STORAGE_KEYS.remoteUrl, queryRemote.trim());
           }
 
-          function applyLiveConfigFromStorage() {
-            try {
-              var latestText = localStorage.getItem(RUNNING_TEXT_STORAGE_KEY) || DEFAULT_RUNNING_TEXT;
-              applyRunningText(latestText);
-            } catch (e) {}
-            try {
-              renderHeaderLogos();
-            } catch (e) {}
-            try {
-              var latestTheme = localStorage.getItem(THEME_STORAGE_KEY);
-              if (latestTheme !== null) {
-                applyTheme(latestTheme === "1");
-              }
-            } catch (e) {}
-            try {
-              applyAdaptiveFullscreenScale();
-            } catch (e) {}
-          }
-
-          var tvSyncChannel = null;
-          try {
-            if (typeof BroadcastChannel === "function") {
-              tvSyncChannel = new BroadcastChannel("dumai_tv_live_sync_v1");
-              tvSyncChannel.onmessage = function (ev) {
-                if (!ev || !ev.data) return;
-                if (ev.data.type === "CONFIG_UPDATED") {
-                  applyLiveConfigFromStorage();
-                  ensureVideosPersistedOnStartup();
-                  renderDailyVideoScheduleList();
-                  renderAdVideoScheduleList();
-                  showAutoUpdateNotice("📡 Tampilan TV diperbarui langsung.");
-                } else if (ev.data.type === "DATA_UPDATED") {
-                  state.lastSignature = "";
-                  syncScheduleData(false);
-                }
-              };
-            }
-          } catch (e) {}
-
-          function broadcastTvSync(typeName) {
-            try {
-              if (tvSyncChannel) {
-                tvSyncChannel.postMessage({ type: typeName || "CONFIG_UPDATED", ts: Date.now() });
-              }
-            } catch (e) {}
-            try {
-              window.dispatchEvent(new CustomEvent("dumai:tv-sync", { detail: { type: typeName || "CONFIG_UPDATED" } }));
-            } catch (e) {}
-          }
-
-          window.addEventListener("dumai:tv-sync", function () {
-            applyLiveConfigFromStorage();
-            renderDailyVideoScheduleList();
-            renderAdVideoScheduleList();
-          });
-
-          function applyRemoteTvConfigObject(cfgObj, forceApply) {
-            if (!cfgObj || typeof cfgObj !== "object") return;
-            var sig = JSON.stringify(cfgObj);
-            if (!forceApply && sig === state.lastRemoteConfigSig) return;
-            state.lastRemoteConfigSig = sig;
-
-            var anyChanged = false;
-
-            if (typeof cfgObj.themeDark === "boolean") {
-              applyTheme(cfgObj.themeDark);
-              localStorage.setItem(THEME_STORAGE_KEY, cfgObj.themeDark ? "1" : "0");
-              anyChanged = true;
-            }
-
-            if (typeof cfgObj.runningText === "string" && cfgObj.runningText.trim()) {
-              var cleanRt = cfgObj.runningText.trim().toUpperCase();
-              localStorage.setItem(RUNNING_TEXT_STORAGE_KEY, cleanRt);
-              applyRunningText(cleanRt);
-              anyChanged = true;
-            }
-
-            if (typeof cfgObj.logoLeftUrl === "string") {
-              if (cfgObj.logoLeftUrl.trim()) {
-                localStorage.setItem(LOGO_LEFT_KEY, cfgObj.logoLeftUrl.trim());
-              } else {
-                localStorage.removeItem(LOGO_LEFT_KEY);
-              }
-              anyChanged = true;
-            }
-
-            if (typeof cfgObj.logoRightUrl === "string") {
-              if (cfgObj.logoRightUrl.trim()) {
-                localStorage.setItem(LOGO_RIGHT_KEY, cfgObj.logoRightUrl.trim());
-              } else {
-                localStorage.removeItem(LOGO_RIGHT_KEY);
-              }
-              anyChanged = true;
-            }
-
-            if (anyChanged) {
-              renderHeaderLogos();
-            }
-
-            if (cfgObj.masterData && typeof cfgObj.masterData === "object") {
-              var currentMaster = loadMasterDataConfig();
-              var nextMaster = {
-                type: cfgObj.masterData.type === "ptosr" ? "ptosr" : "gsheet",
-                sheetValue: cfgObj.masterData.sheetValue || currentMaster.sheetValue,
-                ptosrUrl: cfgObj.masterData.ptosrUrl || currentMaster.ptosrUrl,
-                kdCabang: cfgObj.masterData.kdCabang !== undefined ? cfgObj.masterData.kdCabang : currentMaster.kdCabang,
-                kdTerminal: cfgObj.masterData.kdTerminal !== undefined ? cfgObj.masterData.kdTerminal : currentMaster.kdTerminal
-              };
-              if (forceApply || JSON.stringify(currentMaster) !== JSON.stringify(nextMaster)) {
-                localStorage.setItem(MASTER_DATA_STORAGE_KEY, JSON.stringify(nextMaster));
-                state.lastSignature = "";
-                state.currentSlide = 0;
-                syncScheduleData(false);
-                anyChanged = true;
-              }
-            }
-
-            if (Array.isArray(cfgObj.videos)) {
-              var existingLocal = loadVideoSchedules().filter(function (v) {
-                return v && v.hasLocalFile;
-              });
-              var remoteNormalized = cfgObj.videos
-                .map(function (v, idx) {
-                  if (!v || !v.url) return null;
-                  var timesArr = Array.isArray(v.playTimes)
-                    ? parseMultiPlayTimes(v.playTimes.join(","))
-                    : parseMultiPlayTimes(v.playTime || "08:00");
-                  return {
-                    id: String(v.id || ("remote_vid_" + idx + "_" + timesArr.join("_"))),
-                    category: v.category === "ad" ? "ad" : "daily",
-                    title: String(v.title || (v.category === "ad" ? "Video Iklan" : "Video Harian")),
-                    url: String(v.url).trim(),
-                    hasLocalFile: false,
-                    fileName: "",
-                    playTime: timesArr[0],
-                    playTimes: timesArr,
-                    durationSec: Math.max(0, Number(v.durationSec || 0))
-                  };
-                })
-                .filter(Boolean);
-
-              saveVideoSchedules(existingLocal.concat(remoteNormalized));
-              renderDailyVideoScheduleList();
-              renderAdVideoScheduleList();
-              anyChanged = true;
-            }
-
-            if (anyChanged) {
-              showAutoUpdateNotice("📡 Pengaturan diterapkan ke TV secara otomatis.");
-            }
-          }
-
-          async function syncRemoteTvConfig(forceApply) {
-            if (state.isRemoteSyncing) return { ok: false, error: "Sedang sinkronisasi..." };
-            var remoteUrl = getActiveRemoteConfigUrl();
-            if (!remoteUrl) {
-              var inlineCfg = loadInlineRemoteConfig();
-              applyRemoteTvConfigObject(inlineCfg, Boolean(forceApply));
-              return { ok: true, mode: "local" };
-            }
-            state.isRemoteSyncing = true;
-            try {
-              var sep = remoteUrl.indexOf("?") === -1 ? "?" : "&";
-              var res = await fetch(remoteUrl + sep + "_sync=" + Date.now(), {
-                cache: "no-store",
-                redirect: "follow"
-              });
-              if (!res || !res.ok) return { ok: false, error: "HTTP " + (res ? res.status : "Error") };
-              var json = await res.json();
-              applyRemoteTvConfigObject(json, Boolean(forceApply));
-              return { ok: true, mode: "remote" };
-            } catch (e) {
-              return { ok: false, error: (e && e.message) || "Gagal terhubung ke URL jarak jauh" };
-            } finally {
-              state.isRemoteSyncing = false;
-            }
-          }
-
-          window.addEventListener("storage", function (ev) {
-            if (!ev || !ev.key) return;
-            if (
-              ev.key === RUNNING_TEXT_STORAGE_KEY ||
-              ev.key === LOGO_LEFT_KEY ||
-              ev.key === LOGO_RIGHT_KEY ||
-              ev.key === THEME_STORAGE_KEY ||
-              ev.key === INLINE_REMOTE_CONFIG_KEY
-            ) {
-              applyLiveConfigFromStorage();
-              showAutoUpdateNotice("🔄 Pengaturan tampilan diperbarui secara otomatis.");
-            } else if (ev.key === MASTER_DATA_STORAGE_KEY) {
-              state.lastSignature = "";
-              state.currentSlide = 0;
-              syncScheduleData(false);
-              showAutoUpdateNotice("🔄 Sumber Data Master diperbarui otomatis.");
-            } else if (ev.key === VIDEO_SCHEDULE_KEY) {
-              ensureVideosPersistedOnStartup();
-              renderDailyVideoScheduleList();
-              renderAdVideoScheduleList();
-              showAutoUpdateNotice("🔄 Jadwal video diperbarui otomatis.");
-            }
-          });
-
-          function extractStyleSnapshot(htmlText) {
-            var str = String(htmlText || "");
-            var styleMatches = str.match(/<style\b[^>]*>([\s\S]*?)<\/style>/gi) || [];
-            return styleMatches.join("\n");
-          }
-
-          function hashString(str) {
-            var h = 2166136261;
-            for (var i = 0; i < str.length; i++) {
-              h ^= str.charCodeAt(i);
-              h = Math.imul(h, 16777619);
-            }
-            return (h >>> 0).toString(16);
-          }
-
-          function applyLiveStylePatch(htmlText) {
-            var newCss = extractStyleSnapshot(htmlText);
-            if (!newCss) return false;
-            var styleTag = document.querySelector("style");
-            if (!styleTag) return false;
-            var innerMatch = newCss.match(/<style\b[^>]*>([\s\S]*?)<\/style>/i);
-            var cssBody = innerMatch ? innerMatch[1] : newCss;
-            if (styleTag.textContent !== cssBody) {
-              styleTag.textContent = cssBody;
-              applyAdaptiveFullscreenScale();
-              showAutoUpdateNotice("🎨 Tampilan & tata letak TV diperbarui langsung otomatis.");
-            }
-            return true;
-          }
-
-          function extractPageFingerprint(htmlText) {
-            var str = String(htmlText || "");
-            var scriptMatches = str.match(/<script\b[^>]*>([\s\S]*?)<\/script>/gi) || [];
-            var scriptSig = hashString(scriptMatches.join("\n"));
-            var cssSig = hashString(extractStyleSnapshot(str));
-            return cssSig + "|" + scriptSig;
-          }
-
-          function checkForLivePageUpdate() {
-            if (isReloadScheduledForUpdate) return;
-            if (!/^https?:/i.test(window.location.protocol)) return;
-            var sep = window.location.href.indexOf("?") === -1 ? "?" : "&";
-            var probeUrl = window.location.href + sep + "_live_check=" + Date.now();
-            fetch(probeUrl, { cache: "no-store" })
-              .then(function (res) {
-                if (!res || !res.ok) return "";
-                return res.text();
-              })
-              .then(function (htmlTxt) {
-                if (!htmlTxt || htmlTxt.length < 200) return;
-                var fp = extractPageFingerprint(htmlTxt);
-                if (!lastKnownScriptFingerprint) {
-                  lastKnownScriptFingerprint = fp;
-                  return;
-                }
-                if (fp !== lastKnownScriptFingerprint) {
-                  var prevParts = lastKnownScriptFingerprint.split("|");
-                  var nextParts = fp.split("|");
-                  lastKnownScriptFingerprint = fp;
-
-                  if (prevParts[1] === nextParts[1] && prevParts[0] !== nextParts[0]) {
-                    applyLiveStylePatch(htmlTxt);
-                    return;
-                  }
-
-                  var applyWhenSafe = function () {
-                    if (isReloadScheduledForUpdate) return;
-                    if (state.activeVideoScheduleId) {
-                      setTimeout(applyWhenSafe, 5000);
-                      return;
-                    }
-                    isReloadScheduledForUpdate = true;
-                    showAutoUpdateNotice("🔄 Versi terbaru terdeteksi, menyegarkan papan otomatis...");
-                    setTimeout(function () {
-                      window.location.reload();
-                    }, 700);
-                  };
-                  applyWhenSafe();
-                }
-              })
-              .catch(function () {});
-          }
-
-          var thead = document.getElementById("scheduleTableHead");
-          var tbody = document.getElementById("scheduleTableBody");
-          var emptyMsg = document.getElementById("emptyMsg");
-          var slidePageBadge = document.getElementById("slidePageBadge");
-          var tableResponsiveWrap = document.getElementById("tableResponsiveWrap");
-          var scheduledVideoPanel = document.getElementById("scheduledVideoPanel");
-          var scheduledVideoMount = document.getElementById("scheduledVideoMount");
-          var scheduledVideoUnmuteBtn = document.getElementById("scheduledVideoUnmuteBtn");
-          var statTableCount = document.getElementById("statTableCount");
-          var statActiveCount = document.getElementById("statActiveCount");
-          var statWeather = document.getElementById("statWeather");
-          var statWeatherDesc = document.getElementById("statWeatherDesc");
-          var manualRefreshBtn = document.getElementById("manualRefreshBtn");
-          var liveClock = document.getElementById("liveClock");
-
-          function escapeHtml(str) {
-            return String(str == null ? "" : str)
-              .replace(/&/g, "&amp;")
-              .replace(/</g, "&lt;")
-              .replace(/>/g, "&gt;")
-              .replace(/"/g, "&quot;");
-          }
-
-          /* =========================
-             1. JAM REAL-TIME WIB
-             ========================= */
-          function getJakartaNowParts() {
-            var now = new Date();
-            var fmt = new Intl.DateTimeFormat("en-GB", {
-              timeZone: "Asia/Jakarta",
-              year: "numeric",
-              month: "2-digit",
-              day: "2-digit",
-              hour: "2-digit",
-              minute: "2-digit",
-              second: "2-digit",
-              hour12: false
-            });
-            var parts = fmt.formatToParts(now);
-            var map = {};
-            parts.forEach(function (p) { map[p.type] = p.value; });
-            return {
-              dateKey: map.year + "-" + map.month + "-" + map.day,
-              hm: map.hour + ":" + map.minute,
-              hms: map.hour + ":" + map.minute + ":" + map.second
-            };
-          }
-
-          function updateLiveClock() {
-            var now = new Date();
-            var dateStr = now.toLocaleDateString("id-ID", {
-              timeZone: "Asia/Jakarta",
-              weekday: "long",
-              day: "2-digit",
-              month: "short",
-              year: "numeric"
-            });
-            var timeStr = now.toLocaleTimeString("id-ID", {
-              timeZone: "Asia/Jakarta",
-              hour: "2-digit",
-              minute: "2-digit",
-              second: "2-digit",
-              hour12: false
-            }).replace(/\./g, ":");
-            if (liveClock) liveClock.textContent = dateStr + " • " + timeStr + " WIB";
-          }
-          updateLiveClock();
-          setInterval(updateLiveClock, 1000);
-
-          /* =========================
-             2. MODE TEMA & LAYAR PENUH
-             ========================= */
-          var themeToggleBtn = document.getElementById("themeToggleBtn");
-          function applyTheme(isDark) {
-            var darkBool = Boolean(isDark);
-            if (darkBool) {
-              document.body.classList.add("dark-mode");
-              document.documentElement.setAttribute("data-theme", "dark");
-              if (themeToggleBtn) themeToggleBtn.textContent = "☀️ Mode Terang";
-            } else {
-              document.body.classList.remove("dark-mode");
-              document.documentElement.setAttribute("data-theme", "light");
-              if (themeToggleBtn) themeToggleBtn.textContent = "🌙 Mode Gelap";
-            }
-          }
-          var savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
-          applyTheme(savedTheme === null ? true : savedTheme === "1");
-
-          if (themeToggleBtn) {
-            themeToggleBtn.addEventListener("click", function () {
-              var nextDark = !document.body.classList.contains("dark-mode");
-              applyTheme(nextDark);
-              localStorage.setItem(THEME_STORAGE_KEY, nextDark ? "1" : "0");
-              broadcastTvSync("CONFIG_UPDATED");
-            });
-          }
-
-          var fullscreenToggleBtn = document.getElementById("fullscreenToggleBtn");
-          function isFullscreenActive() {
-            return Boolean(
-              document.fullscreenElement ||
-              document.webkitFullscreenElement ||
-              document.body.classList.contains("pseudo-fullscreen")
+          const savedConfigRaw = localStorage.getItem(STORAGE_KEYS.remoteConfig);
+          if (savedConfigRaw) {
+            applyConfig(JSON.parse(savedConfigRaw));
+          } else {
+            const savedDark = localStorage.getItem(STORAGE_KEYS.themeDark);
+            applyTheme(savedDark === null ? true : savedDark === "true");
+            updateRunningTextAnimation(
+              localStorage.getItem(STORAGE_KEYS.runningText) || DEFAULT_RUNNING_TEXT
             );
+            renderLogoSlot("headerLogoLeft", localStorage.getItem(STORAGE_KEYS.logoLeft) || "");
+            renderLogoSlot("headerLogoRight", localStorage.getItem(STORAGE_KEYS.logoRight) || "");
           }
 
-          function syncActiveVideoLayoutWithViewport() {
-            if (!scheduledVideoPanel || !scheduledVideoMount) return;
-            var vw = Math.max(window.innerWidth || 0, document.documentElement.clientWidth || 0, screen.width || 0);
-            var vh = Math.max(window.innerHeight || 0, document.documentElement.clientHeight || 0, screen.height || 0);
+          bindUiEvents();
+          updateLiveClock();
+          loadWeatherDumai();
+          loadMasterSchedule();
+          syncRemoteConfig(false);
 
-            scheduledVideoMount.style.width = vw ? (vw + "px") : "100vw";
-            scheduledVideoMount.style.height = vh ? (vh + "px") : "100dvh";
-
-            var vids = scheduledVideoMount.querySelectorAll("video");
-            vids.forEach(function (vid) {
-              vid.style.position = "fixed";
-              vid.style.inset = "0";
-              vid.style.width = "100vw";
-              vid.style.height = "100dvh";
-              vid.style.maxWidth = "none";
-              vid.style.maxHeight = "none";
-              vid.style.objectFit = "fill";
-              enableAudioOnElement(vid);
-            });
-
-            var iframes = scheduledVideoMount.querySelectorAll("iframe");
-            iframes.forEach(function (ifr) {
-              ifr.style.position = "fixed";
-              ifr.style.inset = "0";
-              ifr.style.width = "100vw";
-              ifr.style.height = "100dvh";
-              ifr.style.maxWidth = "none";
-              ifr.style.maxHeight = "none";
-            });
-          }
-
-          function applyAdaptiveFullscreenScale() {
-            syncActiveVideoLayoutWithViewport();
-            if (!isFullscreenActive()) {
-              document.body.style.removeProperty("--tv-scale");
-              return;
-            }
-            var vw = window.innerWidth || document.documentElement.clientWidth || 1920;
-            var vh = window.innerHeight || document.documentElement.clientHeight || 1080;
-            var widthRatio = vw / 1920;
-            var heightRatio = vh / 1080;
-            var aspectFactor = Math.min(widthRatio, heightRatio) / Math.max(widthRatio, 0.5);
-            var scale = 1;
-            if (vw / vh < 1.35) {
-              scale = Math.max(0.78, Math.min(1.15, (vh / vw) * 0.72));
-            } else if (vw / vh > 2.1) {
-              scale = Math.max(0.82, Math.min(1.12, (vh / 1080) / (vw / 1920) * 1.15));
-            } else {
-              scale = Math.max(0.88, Math.min(1.18, aspectFactor));
-            }
-            document.body.style.setProperty("--tv-scale", scale.toFixed(3));
-          }
-
-          function updateFullscreenButtonLabel() {
-            var active = isFullscreenActive();
-            document.body.classList.toggle("is-fullscreen", active);
-            applyAdaptiveFullscreenScale();
-            if (fullscreenToggleBtn) {
-              fullscreenToggleBtn.textContent = active ? "🗗 Keluar Layar Penuh" : "⛶ Layar Penuh";
-            }
-            setTimeout(syncActiveVideoLayoutWithViewport, 60);
-            setTimeout(syncActiveVideoLayoutWithViewport, 220);
-          }
-
-          function enterFullscreenMode() {
-            var docEl = document.documentElement;
-            if (docEl.requestFullscreen) {
-              docEl.requestFullscreen().catch(function () {
-                document.body.classList.add("pseudo-fullscreen");
-                updateFullscreenButtonLabel();
-              });
-            } else if (docEl.webkitRequestFullscreen) {
-              docEl.webkitRequestFullscreen();
-            } else {
-              document.body.classList.add("pseudo-fullscreen");
-              updateFullscreenButtonLabel();
-            }
-          }
-
-          if (fullscreenToggleBtn) {
-            fullscreenToggleBtn.addEventListener("click", function () {
-              if (!isFullscreenActive()) {
-                enterFullscreenMode();
-              } else {
-                if (document.exitFullscreen && document.fullscreenElement) {
-                  document.exitFullscreen();
-                } else if (document.webkitExitFullscreen && document.webkitFullscreenElement) {
-                  document.webkitExitFullscreen();
-                }
-                document.body.classList.remove("pseudo-fullscreen");
-                updateFullscreenButtonLabel();
-              }
-            });
-          }
-
-          function autoEnableTvFullscreenOnLoad() {
-            var urlParams = new URLSearchParams(window.location.search || "");
-            if (urlParams.get("nofullscreen") === "1") return;
-            document.body.classList.add("pseudo-fullscreen");
-            updateFullscreenButtonLabel();
-            try {
-              var docEl = document.documentElement;
-              if (docEl.requestFullscreen && !document.fullscreenElement) {
-                docEl.requestFullscreen().then(function () {
-                  document.body.classList.remove("pseudo-fullscreen");
-                  updateFullscreenButtonLabel();
-                }).catch(function () {});
-              } else if (docEl.webkitRequestFullscreen) {
-                docEl.webkitRequestFullscreen();
-              }
-            } catch (e) {}
-          }
-          autoEnableTvFullscreenOnLoad();
-
-          function upgradeToNativeFullscreenOnce() {
-            if (document.fullscreenElement || document.webkitFullscreenElement) return;
-            if (!document.body.classList.contains("pseudo-fullscreen")) return;
-            try {
-              var docEl = document.documentElement;
-              if (docEl.requestFullscreen) {
-                docEl.requestFullscreen().then(function () {
-                  document.body.classList.remove("pseudo-fullscreen");
-                  updateFullscreenButtonLabel();
-                }).catch(function () {});
-              } else if (docEl.webkitRequestFullscreen) {
-                docEl.webkitRequestFullscreen();
-              }
-            } catch (e) {}
-          }
-          document.addEventListener("click", upgradeToNativeFullscreenOnce, { once: true });
-          document.addEventListener("keydown", upgradeToNativeFullscreenOnce, { once: true });
-
-          document.addEventListener("fullscreenchange", updateFullscreenButtonLabel);
-          document.addEventListener("webkitfullscreenchange", updateFullscreenButtonLabel);
-          window.addEventListener("resize", applyAdaptiveFullscreenScale);
-          window.addEventListener("orientationchange", function () {
-            setTimeout(applyAdaptiveFullscreenScale, 150);
-          });
-
-          /* =========================
-             3. RUNNING TEXT INFORMASI
-             ========================= */
-          var runningTextModal = document.getElementById("runningTextModal");
-          var saveRunningTextBtn = document.getElementById("saveRunningTextBtn");
-          var closeRunningTextModalBtn = document.getElementById("closeRunningTextModalBtn");
-          var confirmRunningTextBtn = document.getElementById("confirmRunningTextBtn");
-          var resetRunningTextBtn = document.getElementById("resetRunningTextBtn");
-          var modalRunningTextInput = document.getElementById("modalRunningTextInput");
-
-          function formatRunningTextForDisplay(raw) {
-            var lines = String(raw || "")
-              .split(/\r?\n/)
-              .map(function (l) { return l.trim().toUpperCase(); })
-              .filter(function (l) { return l.length > 0; });
-            return lines.length ? lines.join("   •   ") : DEFAULT_RUNNING_TEXT;
-          }
-
-          function applyRunningText(rawText) {
-            var formatted = formatRunningTextForDisplay(rawText).toUpperCase();
-            var tickerEls = document.querySelectorAll("#inlineTickerText, .inline-ticker-text");
-            tickerEls.forEach(function (el) {
-              el.textContent = formatted;
-              el.style.animation = "none";
-              void el.offsetWidth;
-              el.style.animation = "";
-            });
-          }
-
-          var initialRunningText = localStorage.getItem(RUNNING_TEXT_STORAGE_KEY) || DEFAULT_RUNNING_TEXT;
-          applyRunningText(initialRunningText);
-
-          if (saveRunningTextBtn && runningTextModal) {
-            saveRunningTextBtn.addEventListener("click", function () {
-              if (modalRunningTextInput) {
-                modalRunningTextInput.value = localStorage.getItem(RUNNING_TEXT_STORAGE_KEY) || DEFAULT_RUNNING_TEXT;
-              }
-              runningTextModal.classList.add("open");
-            });
-          }
-          if (closeRunningTextModalBtn && runningTextModal) {
-            closeRunningTextModalBtn.addEventListener("click", function () {
-              runningTextModal.classList.remove("open");
-            });
-          }
-          if (confirmRunningTextBtn && runningTextModal) {
-            confirmRunningTextBtn.addEventListener("click", function () {
-              var val = ((modalRunningTextInput && modalRunningTextInput.value || "").trim() || DEFAULT_RUNNING_TEXT).toUpperCase();
-              localStorage.setItem(RUNNING_TEXT_STORAGE_KEY, val);
-              applyRunningText(val);
-              broadcastTvSync("CONFIG_UPDATED");
-              runningTextModal.classList.remove("open");
-            });
-          }
-          if (resetRunningTextBtn) {
-            resetRunningTextBtn.addEventListener("click", function () {
-              localStorage.removeItem(RUNNING_TEXT_STORAGE_KEY);
-              if (modalRunningTextInput) modalRunningTextInput.value = DEFAULT_RUNNING_TEXT;
-              applyRunningText(DEFAULT_RUNNING_TEXT);
-              broadcastTvSync("CONFIG_UPDATED");
-            });
-          }
-
-          /* =========================
-             4. PENGATURAN LOGO HEADER
-             ========================= */
-          var logoModal = document.getElementById("logoModal");
-          var openLogoModalBtn = document.getElementById("openLogoModalBtn");
-          var closeLogoModalBtn = document.getElementById("closeLogoModalBtn");
-          var saveLogoBtn = document.getElementById("saveLogoBtn");
-          var resetLogoBtn = document.getElementById("resetLogoBtn");
-          var cleanExistingBlackBgBtn = document.getElementById("cleanExistingBlackBgBtn");
-          var removeBlackBgCheckbox = document.getElementById("removeBlackBgCheckbox");
-          var leftLogoFile = document.getElementById("leftLogoFile");
-          var leftLogoUrl = document.getElementById("leftLogoUrl");
-          var rightLogoFile = document.getElementById("rightLogoFile");
-          var rightLogoUrl = document.getElementById("rightLogoUrl");
-
-          function renderHeaderLogos() {
-            var leftSlot = document.getElementById("headerLogoLeft");
-            var rightSlot = document.getElementById("headerLogoRight");
-            var leftSrc = localStorage.getItem(LOGO_LEFT_KEY) || "";
-            var rightSrc = localStorage.getItem(LOGO_RIGHT_KEY) || "";
-            if (leftSlot) {
-              if (leftSrc && leftSrc.indexOf("data:image/svg+xml") !== 0) {
-                leftSlot.innerHTML = "<img src='" + escapeHtml(leftSrc) + "' alt='Logo Kiri' />";
-                var lImg = leftSlot.querySelector("img");
-                if (lImg) lImg.onerror = function () { leftSlot.innerHTML = ""; };
-              } else {
-                leftSlot.innerHTML = "";
-              }
-            }
-            if (rightSlot) {
-              if (rightSrc && rightSrc.indexOf("data:image/svg+xml") !== 0) {
-                rightSlot.innerHTML = "<img src='" + escapeHtml(rightSrc) + "' alt='Logo Kanan' />";
-                var rImg = rightSlot.querySelector("img");
-                if (rImg) rImg.onerror = function () { rightSlot.innerHTML = ""; };
-              } else {
-                rightSlot.innerHTML = "";
-              }
-            }
-          }
-          try {
-            if ((localStorage.getItem(LOGO_LEFT_KEY) || "").indexOf("data:image/svg+xml") === 0) {
-              localStorage.removeItem(LOGO_LEFT_KEY);
-            }
-            if ((localStorage.getItem(LOGO_RIGHT_KEY) || "").indexOf("data:image/svg+xml") === 0) {
-              localStorage.removeItem(LOGO_RIGHT_KEY);
-            }
-          } catch (e) {}
-          renderHeaderLogos();
-
-          function stripDarkBackgroundDataUrl(srcUrl) {
-            return new Promise(function (resolve) {
-              if (!srcUrl) return resolve("");
-              var img = new Image();
-              img.crossOrigin = "anonymous";
-              img.onload = function () {
-                try {
-                  var canvas = document.createElement("canvas");
-                  canvas.width = img.naturalWidth || img.width;
-                  canvas.height = img.naturalHeight || img.height;
-                  var ctx = canvas.getContext("2d");
-                  ctx.drawImage(img, 0, 0);
-                  var imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                  var d = imgData.data;
-                  for (var i = 0; i < d.length; i += 4) {
-                    var r = d[i], g = d[i + 1], b = d[i + 2];
-                    if (r < 38 && g < 38 && b < 38) {
-                      d[i + 3] = 0;
-                    }
-                  }
-                  ctx.putImageData(imgData, 0, 0);
-                  resolve(canvas.toDataURL("image/png"));
-                } catch (e) {
-                  resolve(srcUrl);
-                }
-              };
-              img.onerror = function () { resolve(srcUrl); };
-              img.src = srcUrl;
-            });
-          }
-
-          function readFileAsDataUrl(file) {
-            return new Promise(function (resolve) {
-              if (!file) return resolve("");
-              var reader = new FileReader();
-              reader.onload = function () { resolve(String(reader.result || "")); };
-              reader.onerror = function () { resolve(""); };
-              reader.readAsDataURL(file);
-            });
-          }
-
-          if (openLogoModalBtn && logoModal) {
-            openLogoModalBtn.addEventListener("click", function () {
-              logoModal.classList.add("open");
-            });
-          }
-          if (closeLogoModalBtn && logoModal) {
-            closeLogoModalBtn.addEventListener("click", function () {
-              logoModal.classList.remove("open");
-            });
-          }
-          if (saveLogoBtn) {
-            saveLogoBtn.addEventListener("click", async function () {
-              var stripBg = removeBlackBgCheckbox && removeBlackBgCheckbox.checked;
-              var lFile = leftLogoFile && leftLogoFile.files && leftLogoFile.files[0];
-              var rFile = rightLogoFile && rightLogoFile.files && rightLogoFile.files[0];
-              var lUrl = (leftLogoUrl && leftLogoUrl.value || "").trim();
-              var rUrl = (rightLogoUrl && rightLogoUrl.value || "").trim();
-
-              if (lFile) {
-                var lData = await readFileAsDataUrl(lFile);
-                if (stripBg) lData = await stripDarkBackgroundDataUrl(lData);
-                if (lData) localStorage.setItem(LOGO_LEFT_KEY, lData);
-              } else if (lUrl) {
-                var lFinal = stripBg ? await stripDarkBackgroundDataUrl(lUrl) : lUrl;
-                localStorage.setItem(LOGO_LEFT_KEY, lFinal);
-              }
-
-              if (rFile) {
-                var rData = await readFileAsDataUrl(rFile);
-                if (stripBg) rData = await stripDarkBackgroundDataUrl(rData);
-                if (rData) localStorage.setItem(LOGO_RIGHT_KEY, rData);
-              } else if (rUrl) {
-                var rFinal = stripBg ? await stripDarkBackgroundDataUrl(rUrl) : rUrl;
-                localStorage.setItem(LOGO_RIGHT_KEY, rFinal);
-              }
-
-              renderHeaderLogos();
-              broadcastTvSync("CONFIG_UPDATED");
-              if (logoModal) logoModal.classList.remove("open");
-            });
-          }
-          if (cleanExistingBlackBgBtn) {
-            cleanExistingBlackBgBtn.addEventListener("click", async function () {
-              var lCurr = localStorage.getItem(LOGO_LEFT_KEY) || "";
-              var rCurr = localStorage.getItem(LOGO_RIGHT_KEY) || "";
-              if (lCurr) localStorage.setItem(LOGO_LEFT_KEY, await stripDarkBackgroundDataUrl(lCurr));
-              if (rCurr) localStorage.setItem(LOGO_RIGHT_KEY, await stripDarkBackgroundDataUrl(rCurr));
-              renderHeaderLogos();
-              broadcastTvSync("CONFIG_UPDATED");
-            });
-          }
-          if (resetLogoBtn) {
-            resetLogoBtn.addEventListener("click", function () {
-              localStorage.removeItem(LOGO_LEFT_KEY);
-              localStorage.removeItem(LOGO_RIGHT_KEY);
-              if (leftLogoFile) leftLogoFile.value = "";
-              if (leftLogoUrl) leftLogoUrl.value = "";
-              if (rightLogoFile) rightLogoFile.value = "";
-              if (rightLogoUrl) rightLogoUrl.value = "";
-              renderHeaderLogos();
-              broadcastTvSync("CONFIG_UPDATED");
-            });
-          }
-
-          /* =========================
-             5. VIDEO HARIAN & VIDEO IKLAN
-             ========================= */
-          var VIDEO_DB_NAME = "DumaiPortVideoDB";
-          var VIDEO_STORE_NAME = "videos";
-
-          function requestPersistentTvStorage() {
-            try {
-              if (navigator.storage && typeof navigator.storage.persist === "function") {
-                navigator.storage.persist().catch(function () {});
-              }
-            } catch (e) {}
-          }
-          requestPersistentTvStorage();
-
-          function dataUrlToBlob(dataUrl) {
-            try {
-              var parts = String(dataUrl || "").split(",");
-              if (parts.length < 2) return null;
-              var mimeMatch = parts[0].match(/data:([^;]+);base64/);
-              var mime = (mimeMatch && mimeMatch[1]) || "video/mp4";
-              var byteStr = atob(parts[1]);
-              var ab = new ArrayBuffer(byteStr.length);
-              var ia = new Uint8Array(ab);
-              for (var i = 0; i < byteStr.length; i++) {
-                ia[i] = byteStr.charCodeAt(i);
-              }
-              return new Blob([ab], { type: mime });
-            } catch (e) {
-              return null;
-            }
-          }
-
-          function openVideoDb() {
-            return new Promise(function (resolve) {
-              if (!window.indexedDB) return resolve(null);
-              try {
-                var req = indexedDB.open(VIDEO_DB_NAME, 1);
-                req.onupgradeneeded = function (e) {
-                  var db = e.target.result;
-                  if (!db.objectStoreNames.contains(VIDEO_STORE_NAME)) {
-                    db.createObjectStore(VIDEO_STORE_NAME);
-                  }
-                };
-                req.onsuccess = function (e) { resolve(e.target.result); };
-                req.onerror = function () { resolve(null); };
-              } catch (e) {
-                resolve(null);
-              }
-            });
-          }
-
-          async function saveVideoBlobToDb(id, blob) {
-            requestPersistentTvStorage();
-            var db = await openVideoDb();
-            if (!db) return false;
-            return new Promise(function (resolve) {
-              try {
-                var tx = db.transaction(VIDEO_STORE_NAME, "readwrite");
-                tx.objectStore(VIDEO_STORE_NAME).put(blob, id);
-                tx.oncomplete = function () { resolve(true); };
-                tx.onerror = function () { resolve(false); };
-              } catch (e) {
-                resolve(false);
-              }
-            });
-          }
-
-          async function getVideoBlobFromDb(id) {
-            var db = await openVideoDb();
-            if (!db) return null;
-            return new Promise(function (resolve) {
-              try {
-                var tx = db.transaction(VIDEO_STORE_NAME, "readonly");
-                var req = tx.objectStore(VIDEO_STORE_NAME).get(id);
-                req.onsuccess = function () { resolve(req.result || null); };
-                req.onerror = function () { resolve(null); };
-              } catch (e) {
-                resolve(null);
-              }
-            });
-          }
-
-          async function deleteVideoBlobFromDb(id) {
-            var db = await openVideoDb();
-            if (!db) return;
-            try {
-              var tx = db.transaction(VIDEO_STORE_NAME, "readwrite");
-              tx.objectStore(VIDEO_STORE_NAME).delete(id);
-            } catch (e) {}
-          }
-
-          function loadVideoSchedules() {
-            try {
-              var parsed = JSON.parse(localStorage.getItem(VIDEO_SCHEDULE_KEY) || "[]");
-              return Array.isArray(parsed) ? parsed : [];
-            } catch (e) {
-              return [];
-            }
-          }
-
-          function saveVideoSchedules(list) {
-            requestPersistentTvStorage();
-            try {
-              localStorage.setItem(VIDEO_SCHEDULE_KEY, JSON.stringify(list || []));
-            } catch (e) {
-              try {
-                var slimList = (list || []).map(function (item) {
-                  var copy = Object.assign({}, item);
-                  delete copy.backupDataUrl;
-                  return copy;
-                });
-                localStorage.setItem(VIDEO_SCHEDULE_KEY, JSON.stringify(slimList));
-              } catch (e2) {}
-            }
-          }
-
-          async function resolveVideoBlobWithBackup(item) {
-            if (!item || !item.id) return null;
-            var blob = await getVideoBlobFromDb(item.id);
-            if (blob && blob.size > 0) {
-              return blob;
-            }
-            if (item.backupDataUrl) {
-              var restoredBlob = dataUrlToBlob(item.backupDataUrl);
-              if (restoredBlob && restoredBlob.size > 0) {
-                await saveVideoBlobToDb(item.id, restoredBlob);
-                return restoredBlob;
-              }
-            }
-            return null;
-          }
-
-          async function ensureVideosPersistedOnStartup() {
-            var list = loadVideoSchedules();
-            if (!list.length) return;
-            var changed = false;
-            for (var i = 0; i < list.length; i++) {
-              var it = list[i];
-              if (it && it.hasLocalFile) {
-                var blob = await getVideoBlobFromDb(it.id);
-                if ((!blob || blob.size === 0) && it.backupDataUrl) {
-                  var b = dataUrlToBlob(it.backupDataUrl);
-                  if (b && b.size > 0) {
-                    await saveVideoBlobToDb(it.id, b);
-                  }
-                } else if (blob && blob.size > 0 && !it.backupDataUrl && blob.size <= 18 * 1024 * 1024) {
-                  try {
-                    var b64 = await readFileAsDataUrl(blob);
-                    if (b64) {
-                      it.backupDataUrl = b64;
-                      changed = true;
-                    }
-                  } catch (e) {}
-                }
-              }
-            }
-            if (changed) {
-              saveVideoSchedules(list);
-            }
-          }
-
-          function normalizeHmTime(rawStr) {
-            var m = String(rawStr || "").trim().match(/^(\d{1,2}):(\d{2})$/);
-            if (!m) return "";
-            var hh = Number(m[1]);
-            var mm = Number(m[2]);
-            if (isNaN(hh) || isNaN(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) return "";
-            return (hh < 10 ? "0" + hh : String(hh)) + ":" + (mm < 10 ? "0" + mm : String(mm));
-          }
-
-          function parseMultiPlayTimes(rawTimes) {
-            var parts = String(rawTimes || "")
-              .split(/[,;\s]+/)
-              .map(function (t) { return normalizeHmTime(t); })
-              .filter(function (t) { return t.length > 0; });
-            return parts.length ? parts : ["08:00"];
-          }
-
-          function addMinutesToHm(hmStr, addMins) {
-            var norm = normalizeHmTime(hmStr) || "08:00";
-            var sp = norm.split(":");
-            var total = (Number(sp[0]) * 60 + Number(sp[1]) + Number(addMins || 0)) % (24 * 60);
-            if (total < 0) total += 24 * 60;
-            var hh = Math.floor(total / 60);
-            var mm = total % 60;
-            return (hh < 10 ? "0" + hh : String(hh)) + ":" + (mm < 10 ? "0" + mm : String(mm));
-          }
-
-          function getScheduleTimesArray(item) {
-            if (!item) return ["08:00"];
-            if (Array.isArray(item.playTimes) && item.playTimes.length > 0) {
-              var cleaned = item.playTimes
-                .map(function (t) { return normalizeHmTime(t); })
-                .filter(function (t) { return t.length > 0; });
-              if (cleaned.length > 0) return cleaned;
-            }
-            var single = normalizeHmTime(item.playTime);
-            return [single || "08:00"];
-          }
-
-          function extractYouTubeEmbedUrl(rawUrl) {
-            var u = String(rawUrl || "").trim();
-            if (!u) return "";
-            var ytMatch = u.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
-            if (ytMatch && ytMatch[1]) {
-              return "https://www.youtube.com/embed/" + ytMatch[1] + "?autoplay=1&mute=0&enablejsapi=1&rel=0";
-            }
-            return "";
-          }
-
-          function enableAudioOnElement(vid) {
-            if (!vid) return;
-            try {
-              vid.muted = false;
-              vid.defaultMuted = false;
-              vid.volume = 1;
-            } catch (e) {}
-          }
-
-          function forceAllDisplayedVideoSoundOn() {
-            if (!scheduledVideoMount) return;
-            var vids = scheduledVideoMount.querySelectorAll("video");
-            vids.forEach(function (vid) {
-              enableAudioOnElement(vid);
-              if (vid.paused) {
-                vid.play().catch(function () {});
-              }
-            });
-            var iframes = scheduledVideoMount.querySelectorAll("iframe");
-            iframes.forEach(function (ifr) {
-              try {
-                if (ifr.contentWindow) {
-                  ifr.contentWindow.postMessage(JSON.stringify({
-                    event: "command",
-                    func: "unMute",
-                    args: []
-                  }), "*");
-                  ifr.contentWindow.postMessage(JSON.stringify({
-                    event: "command",
-                    func: "setVolume",
-                    args: [100]
-                  }), "*");
-                }
-              } catch (e) {}
-            });
-          }
-
-          var videoScheduleModal = document.getElementById("videoScheduleModal");
-          var openVideoModalBtn = document.getElementById("openVideoModalBtn");
-          var closeVideoModalBtn = document.getElementById("closeVideoModalBtn");
-          var addVideoScheduleBtn = document.getElementById("addVideoScheduleBtn");
-          var clearAllDailyVideosBtn = document.getElementById("clearAllDailyVideosBtn");
-          var videoScheduleList = document.getElementById("videoScheduleList");
-          var videoTitleInput = document.getElementById("videoTitleInput");
-          var videoUrlInput = document.getElementById("videoUrlInput");
-          var videoFileInput = document.getElementById("videoFileInput");
-          var dailySelectedFilesInfo = document.getElementById("dailySelectedFilesInfo");
-          var videoPlayTimeInput = document.getElementById("videoPlayTimeInput");
-          var videoIntervalInput = document.getElementById("videoIntervalInput");
-          var videoDurationInput = document.getElementById("videoDurationInput");
-
-          var adVideoScheduleModal = document.getElementById("adVideoScheduleModal");
-          var openAdVideoModalBtn = document.getElementById("openAdVideoModalBtn");
-          var closeAdVideoModalBtn = document.getElementById("closeAdVideoModalBtn");
-          var addAdVideoBatchBtn = document.getElementById("addAdVideoBatchBtn");
-          var clearAllAdVideosBtn = document.getElementById("clearAllAdVideosBtn");
-          var adVideoScheduleList = document.getElementById("adVideoScheduleList");
-          var adVideoFilesInput = document.getElementById("adVideoFilesInput");
-          var adSelectedFilesInfo = document.getElementById("adSelectedFilesInfo");
-          var adVideoUrlsInput = document.getElementById("adVideoUrlsInput");
-          var adMultiTimesInput = document.getElementById("adMultiTimesInput");
-          var adVideoIntervalInput = document.getElementById("adVideoIntervalInput");
-          var adVideoDurationInput = document.getElementById("adVideoDurationInput");
-
-          ensureVideosPersistedOnStartup();
-
-          function unlockAudioAcrossPage() {
-            forceAllDisplayedVideoSoundOn();
-            if (scheduledVideoUnmuteBtn) {
-              scheduledVideoUnmuteBtn.classList.remove("visible");
-            }
-          }
-
-          document.addEventListener("click", unlockAudioAcrossPage, true);
-          document.addEventListener("touchstart", unlockAudioAcrossPage, true);
-          document.addEventListener("keydown", unlockAudioAcrossPage, true);
-          document.addEventListener("pointerdown", unlockAudioAcrossPage, true);
-
-          var currentVideoObjectUrl = null;
-
-          function cleanupCurrentVideoElement() {
-            if (state.activeVideoTimer) {
-              clearTimeout(state.activeVideoTimer);
-              state.activeVideoTimer = null;
-            }
-            if (scheduledVideoMount) {
-              var oldVids = scheduledVideoMount.querySelectorAll("video");
-              oldVids.forEach(function (v) {
-                try {
-                  v.onerror = null;
-                  v.onended = null;
-                  v.pause();
-                  v.removeAttribute("src");
-                  v.load();
-                } catch (e) {}
-              });
-              scheduledVideoMount.innerHTML = "";
-            }
-            if (currentVideoObjectUrl) {
-              try {
-                URL.revokeObjectURL(currentVideoObjectUrl);
-              } catch (e) {}
-              currentVideoObjectUrl = null;
-            }
-            if (scheduledVideoUnmuteBtn) {
-              scheduledVideoUnmuteBtn.classList.remove("visible");
-            }
-          }
-
-          function stopScheduledVideoPlayback() {
-            cleanupCurrentVideoElement();
-            if (state.videoQueue && state.videoQueue.length > 0) {
-              var nextItem = state.videoQueue.shift();
-              playScheduledVideoItem(nextItem, getScheduleTimesArray(nextItem)[0] || "");
-              return;
-            }
-            state.activeVideoScheduleId = null;
-            if (scheduledVideoPanel) scheduledVideoPanel.classList.remove("active");
-            if (tableResponsiveWrap) tableResponsiveWrap.style.display = "flex";
-          }
-
-          if (scheduledVideoUnmuteBtn) {
-            scheduledVideoUnmuteBtn.addEventListener("click", function () {
-              if (!scheduledVideoMount) return;
-              var vid = scheduledVideoMount.querySelector("video");
-              if (vid) {
-                vid.muted = false;
-                vid.volume = 1;
-                scheduledVideoUnmuteBtn.classList.remove("visible");
-              }
-            });
-          }
-
-          function renderDailyVideoScheduleList() {
-            if (!videoScheduleList) return;
-            var list = loadVideoSchedules().filter(function (x) {
-              return x && x.category !== "ad";
-            });
-            if (!list.length) {
-              videoScheduleList.innerHTML = "<div class='form-hint'>Belum ada jadwal video harian.</div>";
-              return;
-            }
-            videoScheduleList.innerHTML = list.map(function (item, idx) {
-              var durLabel = Number(item.durationSec || 0) > 0 ? (item.durationSec + " detik") : "Penuh (sesuai durasi)";
-              var srcLabel = item.hasLocalFile ? ("File: " + (item.fileName || "Video Lokal")) : (item.url || "-");
-              var timesLabel = getScheduleTimesArray(item).join(", ") + " WIB";
-              return (
-                "<div class='video-schedule-item'>" +
-                  "<div class='video-schedule-item-info'>" +
-                    "<div class='video-schedule-item-title'>🎬 #" + (idx + 1) + " • " + escapeHtml(item.title || "Tayangan Harian") + "</div>" +
-                    "<div class='video-schedule-item-meta'>⏰ Tiap Hari: <strong>" + escapeHtml(timesLabel) + "</strong> • Durasi: " + escapeHtml(durLabel) + " • " + escapeHtml(srcLabel) + "</div>" +
-                  "</div>" +
-                  "<div style='display:flex;gap:0.35rem;flex-shrink:0;'>" +
-                    "<button type='button' class='btn-primary' style='padding:0.25rem 0.55rem;font-size:0.74rem;' data-play-daily-vid='" + escapeHtml(item.id) + "'>▶ Putar</button>" +
-                    "<button type='button' class='btn-danger-xs' data-del-daily-vid='" + escapeHtml(item.id) + "'>Hapus</button>" +
-                  "</div>" +
-                "</div>"
-              );
-            }).join("");
-
-            videoScheduleList.querySelectorAll("[data-play-daily-vid]").forEach(function (btn) {
-              btn.addEventListener("click", function () {
-                var idToPlay = btn.getAttribute("data-play-daily-vid");
-                var all = loadVideoSchedules();
-                var startIdx = all.findIndex(function (x) { return x && x.id === idToPlay; });
-                if (startIdx >= 0) {
-                  var target = all[startIdx];
-                  var restDaily = all.slice(startIdx + 1).filter(function (x) {
-                    return x && x.category !== "ad";
-                  });
-                  state.videoQueue = restDaily;
-                  if (videoScheduleModal) videoScheduleModal.classList.remove("open");
-                  playScheduledVideoItem(target, getScheduleTimesArray(target)[0] || "Manual");
-                }
-              });
-            });
-
-            videoScheduleList.querySelectorAll("[data-del-daily-vid]").forEach(function (btn) {
-              btn.addEventListener("click", async function () {
-                var idToDel = btn.getAttribute("data-del-daily-vid");
-                var filtered = loadVideoSchedules().filter(function (x) { return x && x.id !== idToDel; });
-                saveVideoSchedules(filtered);
-                await deleteVideoBlobFromDb(idToDel);
-                renderDailyVideoScheduleList();
-              });
-            });
-          }
-
-          function renderAdVideoScheduleList() {
-            if (!adVideoScheduleList) return;
-            var list = loadVideoSchedules().filter(function (x) {
-              return x && x.category === "ad";
-            });
-            if (!list.length) {
-              adVideoScheduleList.innerHTML = "<div class='form-hint'>Belum ada video iklan terjadwal.</div>";
-              return;
-            }
-            adVideoScheduleList.innerHTML =
-              list.map(function (item, idx) {
-                var durLabel = Number(item.durationSec || 0) > 0 ? (item.durationSec + " detik") : "Penuh (sesuai durasi)";
-                var srcLabel = item.hasLocalFile ? ("File: " + (item.fileName || "Video Iklan")) : (item.url || "-");
-                var timesList = getScheduleTimesArray(item);
-                var timesLabel = timesList.join(", ") + " WIB";
-                return (
-                  "<div class='video-schedule-item'>" +
-                    "<div class='video-schedule-item-info'>" +
-                      "<div class='video-schedule-item-title'>📺 #" + (idx + 1) + " • " + escapeHtml(item.title || "Video Iklan") + "</div>" +
-                      "<div class='video-schedule-item-meta'>⏰ Tiap Hari: <strong>" + escapeHtml(timesLabel) + "</strong> • Durasi: " + escapeHtml(durLabel) + " • " + escapeHtml(srcLabel) + "</div>" +
-                    "</div>" +
-                    "<div style='display:flex;gap:0.35rem;flex-shrink:0;'>" +
-                      "<button type='button' class='btn-primary' style='padding:0.25rem 0.55rem;font-size:0.74rem;' data-play-vid='" + escapeHtml(item.id) + "'>▶ Putar</button>" +
-                      "<button type='button' class='btn-danger-xs' data-del-ad-vid='" + escapeHtml(item.id) + "'>Hapus</button>" +
-                    "</div>" +
-                  "</div>"
-                );
-              }).join("");
-
-            adVideoScheduleList.querySelectorAll("[data-play-vid]").forEach(function (btn) {
-              btn.addEventListener("click", function () {
-                var idToPlay = btn.getAttribute("data-play-vid");
-                var all = loadVideoSchedules();
-                var startIdx = all.findIndex(function (x) { return x && x.id === idToPlay; });
-                if (startIdx >= 0) {
-                  var target = all[startIdx];
-                  var restAds = all.slice(startIdx + 1).filter(function (x) {
-                    return x && x.category === "ad";
-                  });
-                  state.videoQueue = restAds;
-                  if (adVideoScheduleModal) adVideoScheduleModal.classList.remove("open");
-                  playScheduledVideoItem(target, getScheduleTimesArray(target)[0] || "Manual");
-                }
-              });
-            });
-
-            adVideoScheduleList.querySelectorAll("[data-del-ad-vid]").forEach(function (btn) {
-              btn.addEventListener("click", async function () {
-                var idToDel = btn.getAttribute("data-del-ad-vid");
-                var filtered = loadVideoSchedules().filter(function (x) { return x && x.id !== idToDel; });
-                saveVideoSchedules(filtered);
-                await deleteVideoBlobFromDb(idToDel);
-                renderAdVideoScheduleList();
-              });
-            });
-          }
-
-          async function playScheduledVideoItem(item) {
-            if (!item || !scheduledVideoPanel || !scheduledVideoMount) return;
-            cleanupCurrentVideoElement();
-            state.activeVideoScheduleId = item.id;
-
-            if (tableResponsiveWrap) tableResponsiveWrap.style.display = "none";
-            scheduledVideoPanel.classList.add("active");
-
-            var ytEmbed = !item.hasLocalFile ? extractYouTubeEmbedUrl(item.url) : "";
-            var durationSec = Math.max(0, Number(item.durationSec || 0));
-
-            if (ytEmbed) {
-              var iframe = document.createElement("iframe");
-              iframe.src = ytEmbed;
-              iframe.allow = "autoplay; encrypted-media; fullscreen; microphone; camera";
-              iframe.allowFullscreen = true;
-              iframe.onload = function () {
-                forceAllDisplayedVideoSoundOn();
-              };
-              scheduledVideoMount.appendChild(iframe);
-              syncActiveVideoLayoutWithViewport();
-              setTimeout(forceAllDisplayedVideoSoundOn, 600);
-              setTimeout(forceAllDisplayedVideoSoundOn, 1500);
-              var ytDur = durationSec > 0 ? durationSec : 60;
-              state.activeVideoTimer = setTimeout(stopScheduledVideoPlayback, ytDur * 1000);
-              return;
-            }
-
-            var srcToPlay = "";
-            if (item.hasLocalFile) {
-              var blob = await resolveVideoBlobWithBackup(item);
-              if (blob) {
-                currentVideoObjectUrl = URL.createObjectURL(blob);
-                srcToPlay = currentVideoObjectUrl;
-              }
-            } else {
-              srcToPlay = String(item.url || "").trim();
-            }
-
-            if (!srcToPlay) {
-              stopScheduledVideoPlayback();
-              return;
-            }
-
-            var vid = document.createElement("video");
-            vid.src = srcToPlay;
-            vid.muted = false;
-            vid.defaultMuted = false;
-            vid.volume = 1;
-            vid.autoplay = true;
-            vid.playsInline = true;
-            vid.controls = false;
-            vid.onloadedmetadata = function () {
-              enableAudioOnElement(vid);
-            };
-            vid.onloadeddata = function () {
-              enableAudioOnElement(vid);
-              if (vid.paused) {
-                vid.play().catch(function () {});
-              }
-            };
-            vid.oncanplay = function () {
-              enableAudioOnElement(vid);
-            };
-            vid.onplay = function () {
-              enableAudioOnElement(vid);
-            };
-            vid.ontimeupdate = function () {
-              if (vid.muted || vid.volume < 1) {
-                enableAudioOnElement(vid);
-              }
-            };
-            vid.onended = function () {
-              stopScheduledVideoPlayback();
-            };
-            vid.onerror = function () {
-              stopScheduledVideoPlayback();
-            };
-
-            scheduledVideoMount.appendChild(vid);
-            syncActiveVideoLayoutWithViewport();
-
-            var playPromise = vid.play();
-            if (playPromise && typeof playPromise.then === "function") {
-              playPromise.then(function () {
-                enableAudioOnElement(vid);
-                setTimeout(function () {
-                  enableAudioOnElement(vid);
-                }, 250);
-              }).catch(function () {
-                try {
-                  vid.muted = true;
-                  vid.play().catch(function () {});
-                  if (scheduledVideoUnmuteBtn) {
-                    scheduledVideoUnmuteBtn.classList.add("visible");
-                  }
-                } catch (e) {}
-              });
-            }
-
-            if (durationSec > 0) {
-              state.activeVideoTimer = setTimeout(stopScheduledVideoPlayback, durationSec * 1000);
-            }
-          }
-
-          function checkScheduledVideosTick() {
-            if (state.activeVideoScheduleId) return;
-            var nowParts = getJakartaNowParts();
-            var currentHm = nowParts.hm;
-            var dateKey = nowParts.dateKey;
-            var schedules = loadVideoSchedules();
-            if (!schedules.length) return;
-
-            var matchedItems = [];
-            schedules.forEach(function (item) {
-              if (!item || !item.id) return;
-              var times = getScheduleTimesArray(item);
-              if (times.indexOf(currentHm) !== -1) {
-                var playKey = dateKey + "_" + currentHm + "_" + item.id;
-                if (!state.playedTodayKeys[playKey]) {
-                  state.playedTodayKeys[playKey] = true;
-                  matchedItems.push(item);
-                }
-              }
-            });
-
-            if (matchedItems.length > 0) {
-              var firstItem = matchedItems.shift();
-              state.videoQueue = matchedItems;
-              playScheduledVideoItem(firstItem);
-            }
-          }
-
-          setInterval(checkScheduledVideosTick, 1000);
-
-          async function appendLocalVideosToSchedule(files, category, rawTimes) {
-            if (!files || !files.length) return 0;
-            var timesArr = parseMultiPlayTimes(rawTimes);
-            var list = loadVideoSchedules();
-            var added = 0;
-            for (var i = 0; i < files.length; i++) {
-              var fileObj = files[i];
-              var newId = (category === "ad" ? "ad_vid_" : "daily_vid_") + Date.now() + "_" + i + "_" + Math.floor(Math.random() * 1000);
-              var hasLocal = await saveVideoBlobToDb(newId, fileObj);
-              var backupUrl = fileObj.size <= 18 * 1024 * 1024 ? await readFileAsDataUrl(fileObj) : "";
-              if (hasLocal || backupUrl) {
-                var cleanName = fileObj.name.replace(/\.[^/.]+$/, "");
-                list.push({
-                  id: newId,
-                  category: category === "ad" ? "ad" : "daily",
-                  title: cleanName || (category === "ad" ? "Video Iklan" : "Tayangan Harian"),
-                  url: "",
-                  hasLocalFile: true,
-                  fileName: fileObj.name,
-                  backupDataUrl: backupUrl || "",
-                  playTime: timesArr[0],
-                  playTimes: timesArr,
-                  durationSec: 0
-                });
-                added++;
-              }
-            }
-            if (added > 0) {
-              saveVideoSchedules(list);
-              renderDailyVideoScheduleList();
-              renderAdVideoScheduleList();
-            }
-            return added;
-          }
-
-          if (videoFileInput && dailySelectedFilesInfo) {
-            videoFileInput.addEventListener("change", function () {
-              var count = videoFileInput.files ? videoFileInput.files.length : 0;
-              dailySelectedFilesInfo.textContent = count > 0
-                ? ("📁 Terpilih " + count + " file video harian siap dijadwalkan.")
-                : "Anda bisa memilih 1 atau beberapa file video sekaligus, lalu tentukan jam tayangnya.";
-            });
-          }
-
-          if (openVideoModalBtn && videoScheduleModal) {
-            openVideoModalBtn.addEventListener("click", function () {
-              renderDailyVideoScheduleList();
-              videoScheduleModal.classList.add("open");
-            });
-          }
-          if (closeVideoModalBtn && videoScheduleModal) {
-            closeVideoModalBtn.addEventListener("click", function () {
-              videoScheduleModal.classList.remove("open");
-            });
-          }
-          if (clearAllDailyVideosBtn) {
-            clearAllDailyVideosBtn.addEventListener("click", async function () {
-              var all = loadVideoSchedules();
-              var dailyItems = all.filter(function (x) { return x && x.category !== "ad"; });
-              var adItems = all.filter(function (x) { return x && x.category === "ad"; });
-              for (var i = 0; i < dailyItems.length; i++) {
-                await deleteVideoBlobFromDb(dailyItems[i].id);
-              }
-              saveVideoSchedules(adItems);
-              renderDailyVideoScheduleList();
-            });
-          }
-          if (addVideoScheduleBtn) {
-            addVideoScheduleBtn.addEventListener("click", async function () {
-              var baseTitleVal = (videoTitleInput && videoTitleInput.value || "").trim();
-              var urlLines = String(videoUrlInput && videoUrlInput.value || "")
-                .split(/\r?\n/)
-                .map(function (u) { return u.trim(); })
-                .filter(function (u) { return u.length > 0; });
-              var files = videoFileInput && videoFileInput.files ? Array.from(videoFileInput.files) : [];
-
-              if (!files.length && !urlLines.length) return;
-
-              addVideoScheduleBtn.disabled = true;
-              addVideoScheduleBtn.textContent = "Menyimpan...";
-              try {
-                var baseTimes = parseMultiPlayTimes(videoPlayTimeInput && videoPlayTimeInput.value);
-                var intervalMins = Math.max(0, Number(videoIntervalInput && videoIntervalInput.value || 0));
-                var durationVal = Math.max(0, Number(videoDurationInput && videoDurationInput.value || 0));
-
-                var list = loadVideoSchedules();
-                var existingDailyCount = list.filter(function (x) { return x && x.category !== "ad"; }).length;
-                var totalNewItems = files.length + urlLines.length;
-                var offsetIndex = 0;
-
-                for (var i = 0; i < files.length; i++) {
-                  var fileObj = files[i];
-                  var newId = "daily_vid_" + Date.now() + "_" + i + "_" + Math.floor(Math.random() * 1000);
-                  var hasLocal = await saveVideoBlobToDb(newId, fileObj);
-                  var backupUrl = fileObj.size <= 18 * 1024 * 1024 ? await readFileAsDataUrl(fileObj) : "";
-                  if (hasLocal || backupUrl) {
-                    var cleanName = fileObj.name.replace(/\.[^/.]+$/, "");
-                    var computedTitle = baseTitleVal
-                      ? (totalNewItems > 1 ? (baseTitleVal + " #" + (offsetIndex + 1) + " - " + cleanName) : baseTitleVal)
-                      : (cleanName || ("Tayangan Harian #" + (existingDailyCount + offsetIndex + 1)));
-                    var itemTimes = baseTimes.map(function (bt) {
-                      return addMinutesToHm(bt, offsetIndex * intervalMins);
-                    });
-                    list.push({
-                      id: newId,
-                      category: "daily",
-                      title: computedTitle,
-                      url: "",
-                      hasLocalFile: true,
-                      fileName: fileObj.name,
-                      backupDataUrl: backupUrl || "",
-                      playTime: itemTimes[0],
-                      playTimes: itemTimes,
-                      durationSec: durationVal
-                    });
-                    offsetIndex++;
-                  }
-                }
-
-                for (var j = 0; j < urlLines.length; j++) {
-                  var u = urlLines[j];
-                  var urlId = "daily_url_" + Date.now() + "_" + j + "_" + Math.floor(Math.random() * 1000);
-                  var urlTitle = baseTitleVal
-                    ? (totalNewItems > 1 ? (baseTitleVal + " #" + (offsetIndex + 1)) : baseTitleVal)
-                    : ("Tayangan Harian #" + (existingDailyCount + offsetIndex + 1));
-                  var urlItemTimes = baseTimes.map(function (bt) {
-                    return addMinutesToHm(bt, offsetIndex * intervalMins);
-                  });
-                  list.push({
-                    id: urlId,
-                    category: "daily",
-                    title: urlTitle,
-                    url: u,
-                    hasLocalFile: false,
-                    fileName: "",
-                    playTime: urlItemTimes[0],
-                    playTimes: urlItemTimes,
-                    durationSec: durationVal
-                  });
-                  offsetIndex++;
-                }
-
-                saveVideoSchedules(list);
-                if (videoTitleInput) videoTitleInput.value = "";
-                if (videoUrlInput) videoUrlInput.value = "";
-                if (videoFileInput) videoFileInput.value = "";
-                if (dailySelectedFilesInfo) {
-                  dailySelectedFilesInfo.textContent = "✅ Tersimpan " + offsetIndex + " jadwal video harian pada jam: " + baseTimes.join(", ") + " WIB.";
-                }
-                renderDailyVideoScheduleList();
-              } finally {
-                addVideoScheduleBtn.disabled = false;
-                addVideoScheduleBtn.textContent = "+ Simpan Jadwal Harian";
-              }
-            });
-          }
-
-          if (adVideoFilesInput && adSelectedFilesInfo) {
-            adVideoFilesInput.addEventListener("change", function () {
-              var count = adVideoFilesInput.files ? adVideoFilesInput.files.length : 0;
-              adSelectedFilesInfo.textContent = count > 0
-                ? ("📁 Terpilih " + count + " file video iklan siap disimpan.")
-                : "Belum ada file dipilih. Anda dapat memilih 5, 10, atau lebih file video sekaligus.";
-            });
-          }
-
-          if (openAdVideoModalBtn && adVideoScheduleModal) {
-            openAdVideoModalBtn.addEventListener("click", function () {
-              renderAdVideoScheduleList();
-              adVideoScheduleModal.classList.add("open");
-            });
-          }
-          if (closeAdVideoModalBtn && adVideoScheduleModal) {
-            closeAdVideoModalBtn.addEventListener("click", function () {
-              adVideoScheduleModal.classList.remove("open");
-            });
-          }
-          if (clearAllAdVideosBtn) {
-            clearAllAdVideosBtn.addEventListener("click", async function () {
-              var all = loadVideoSchedules();
-              var ads = all.filter(function (x) { return x && x.category === "ad"; });
-              var nonAds = all.filter(function (x) { return !x || x.category !== "ad"; });
-              for (var i = 0; i < ads.length; i++) {
-                await deleteVideoBlobFromDb(ads[i].id);
-              }
-              saveVideoSchedules(nonAds);
-              renderAdVideoScheduleList();
-            });
-          }
-
-          if (addAdVideoBatchBtn) {
-            addAdVideoBatchBtn.addEventListener("click", async function () {
-              var files = adVideoFilesInput && adVideoFilesInput.files ? Array.from(adVideoFilesInput.files) : [];
-              var urlLines = String(adVideoUrlsInput && adVideoUrlsInput.value || "")
-                .split(/\r?\n/)
-                .map(function (u) { return u.trim(); })
-                .filter(function (u) { return u.length > 0; });
-
-              if (!files.length && !urlLines.length) return;
-
-              addAdVideoBatchBtn.disabled = true;
-              addAdVideoBatchBtn.textContent = "Menyimpan...";
-              try {
-                var baseTimes = parseMultiPlayTimes(adMultiTimesInput && adMultiTimesInput.value);
-                var intervalMins = Math.max(0, Number(adVideoIntervalInput && adVideoIntervalInput.value || 0));
-                var durationVal = Math.max(0, Number(adVideoDurationInput && adVideoDurationInput.value || 0));
-
-                var list = loadVideoSchedules();
-                var existingAdCount = list.filter(function (x) { return x && x.category === "ad"; }).length;
-                var offsetIndex = 0;
-
-                for (var i = 0; i < files.length; i++) {
-                  var f = files[i];
-                  var newId = "ad_vid_" + Date.now() + "_" + i + "_" + Math.floor(Math.random() * 1000);
-                  var savedOk = await saveVideoBlobToDb(newId, f);
-                  var adBackupUrl = f.size <= 18 * 1024 * 1024 ? await readFileAsDataUrl(f) : "";
-                  if (savedOk || adBackupUrl) {
-                    var cleanName = f.name.replace(/\.[^/.]+$/, "");
-                    var itemTimes = baseTimes.map(function (bt) {
-                      return addMinutesToHm(bt, offsetIndex * intervalMins);
-                    });
-                    list.push({
-                      id: newId,
-                      category: "ad",
-                      title: cleanName || ("Video Iklan #" + (existingAdCount + offsetIndex + 1)),
-                      url: "",
-                      hasLocalFile: true,
-                      fileName: f.name,
-                      backupDataUrl: adBackupUrl || "",
-                      playTime: itemTimes[0],
-                      playTimes: itemTimes,
-                      durationSec: durationVal
-                    });
-                    offsetIndex++;
-                  }
-                }
-
-                for (var j = 0; j < urlLines.length; j++) {
-                  var u = urlLines[j];
-                  var urlId = "ad_url_" + Date.now() + "_" + j + "_" + Math.floor(Math.random() * 1000);
-                  var urlItemTimes = baseTimes.map(function (bt) {
-                    return addMinutesToHm(bt, offsetIndex * intervalMins);
-                  });
-                  list.push({
-                    id: urlId,
-                    category: "ad",
-                    title: "Video Iklan #" + (existingAdCount + offsetIndex + 1),
-                    url: u,
-                    hasLocalFile: false,
-                    fileName: "",
-                    playTime: urlItemTimes[0],
-                    playTimes: urlItemTimes,
-                    durationSec: durationVal
-                  });
-                  offsetIndex++;
-                }
-
-                saveVideoSchedules(list);
-                if (adVideoFilesInput) adVideoFilesInput.value = "";
-                if (adVideoUrlsInput) adVideoUrlsInput.value = "";
-                if (adSelectedFilesInfo) {
-                  adSelectedFilesInfo.textContent = "✅ Berhasil menyimpan " + offsetIndex + " video iklan untuk jam: " + baseTimes.join(", ") + " WIB (otomatis tiap hari)!";
-                }
-                renderAdVideoScheduleList();
-              } finally {
-                addAdVideoBatchBtn.disabled = false;
-                addAdVideoBatchBtn.textContent = "+ Simpan Jadwal Iklan Harian";
-              }
-            });
-          }
-
-          /* =========================
-             6. SINKRONISASI DATA MASTER & AUTO-SLIDE
-             ========================= */
-          function parseCsvText(csvText) {
-            var rows = [];
-            var row = [];
-            var cell = "";
-            var inQuotes = false;
-            var str = String(csvText || "");
-            for (var i = 0; i < str.length; i++) {
-              var ch = str[i];
-              var next = str[i + 1];
-              if (inQuotes) {
-                if (ch === '"' && next === '"') {
-                  cell += '"';
-                  i++;
-                } else if (ch === '"') {
-                  inQuotes = false;
-                } else {
-                  cell += ch;
-                }
-              } else {
-                if (ch === '"') {
-                  inQuotes = true;
-                } else if (ch === ",") {
-                  row.push(cell.trim());
-                  cell = "";
-                } else if (ch === "\r" && next === "\n") {
-                  row.push(cell.trim());
-                  rows.push(row);
-                  row = [];
-                  cell = "";
-                  i++;
-                } else if (ch === "\n" || ch === "\r") {
-                  row.push(cell.trim());
-                  rows.push(row);
-                  row = [];
-                  cell = "";
-                } else {
-                  cell += ch;
-                }
-              }
-            }
-            if (cell.length > 0 || row.length > 0) {
-              row.push(cell.trim());
-              rows.push(row);
-            }
-            return rows.filter(function (r) {
-              return r.some(function (c) { return c !== ""; });
-            });
-          }
-
-          function fetchViaGvizJsonp() {
-            return new Promise(function (resolve, reject) {
-              var cbName = "__dumaiGvizCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
-              var script = document.createElement("script");
-              var timer = setTimeout(function () {
-                cleanup();
-                reject(new Error("JSONP timeout"));
-              }, 10000);
-
-              function cleanup() {
-                clearTimeout(timer);
-                try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-                if (script.parentNode) script.parentNode.removeChild(script);
-              }
-
-              window[cbName] = function (resp) {
-                cleanup();
-                try {
-                  if (!resp || !resp.table) return reject(new Error("Invalid GViz response"));
-                  var cols = (resp.table.cols || []).map(function (c) {
-                    return String(c.label || c.id || "").trim();
-                  });
-                  var dataRows = (resp.table.rows || []).map(function (r) {
-                    return (r.c || []).map(function (cell) {
-                      if (!cell) return "";
-                      return String(cell.f != null ? cell.f : (cell.v != null ? cell.v : "")).trim();
-                    });
-                  });
-                  var hasHeaderLabels = cols.some(function (c) { return c && !/^[A-Z]$/.test(c); });
-                  if (hasHeaderLabels) {
-                    resolve([cols].concat(dataRows));
-                  } else {
-                    resolve(dataRows);
-                  }
-                } catch (err) {
-                  reject(err);
-                }
-              };
-
-              script.onerror = function () {
-                cleanup();
-                reject(new Error("JSONP script error"));
-              };
-              var cfg = loadMasterDataConfig();
-              var endpoints = buildSheetEndpoints(cfg.sheetValue);
-              script.src = endpoints.gvizBase + "&tqx=responseHandler:" + cbName + "&_=" + Date.now();
-              document.head.appendChild(script);
-            });
-          }
-
-          var masterDataModal = document.getElementById("masterDataModal");
-          var openMasterDataModalBtn = document.getElementById("openMasterDataModalBtn");
-          var closeMasterDataModalBtn = document.getElementById("closeMasterDataModalBtn");
-          var saveMasterDataBtn = document.getElementById("saveMasterDataBtn");
-          var resetMasterDataBtn = document.getElementById("resetMasterDataBtn");
-          var masterSourceType = document.getElementById("masterSourceType");
-          var gsheetMasterFields = document.getElementById("gsheetMasterFields");
-          var ptosrMasterFields = document.getElementById("ptosrMasterFields");
-          var masterSheetInput = document.getElementById("masterSheetInput");
-          var masterPtosrUrlInput = document.getElementById("masterPtosrUrlInput");
-          var masterTerminalSelect = document.getElementById("masterTerminalSelect");
-          var loadPtosrTerminalsBtn = document.getElementById("loadPtosrTerminalsBtn");
-          var masterKdCabangInput = document.getElementById("masterKdCabangInput");
-          var masterKdTerminalInput = document.getElementById("masterKdTerminalInput");
-          var masterDataFeedback = document.getElementById("masterDataFeedback");
-
-          function normalizePtosrEndpoints(rawUrl) {
-            var base = String(rawUrl || "").trim() || "https://ptosr.pelindo.co.id/ScheduleBoard";
-            base = base.replace(/\/+$/, "");
-            if (/\/GetData$/i.test(base)) {
-              return {
-                getDataUrl: base,
-                getTerminalUrl: base.replace(/\/GetData$/i, "/GetTerminal")
-              };
-            }
-            if (/\/GetTerminal$/i.test(base)) {
-              return {
-                getDataUrl: base.replace(/\/GetTerminal$/i, "/GetData"),
-                getTerminalUrl: base
-              };
-            }
-            if (/\/ScheduleBoard$/i.test(base)) {
-              return {
-                getDataUrl: base + "/GetData",
-                getTerminalUrl: base + "/GetTerminal"
-              };
-            }
-            return {
-              getDataUrl: base + "/ScheduleBoard/GetData",
-              getTerminalUrl: base + "/ScheduleBoard/GetTerminal"
-            };
-          }
-
-          async function fetchJsonWithCorsFallback(targetUrl) {
-            try {
-              var directRes = await fetch(targetUrl, { cache: "no-store" });
-              if (directRes.ok) {
-                var txt = await directRes.text();
-                return JSON.parse(txt);
-              }
-            } catch (e) {}
-
-            var proxyUrl = "https://api.allorigins.win/raw?url=" + encodeURIComponent(targetUrl);
-            var proxyRes = await fetch(proxyUrl, { cache: "no-store" });
-            if (!proxyRes.ok) {
-              throw new Error("HTTP " + proxyRes.status + " (Server PTOS-R tidak merespons)");
-            }
-            var proxyTxt = await proxyRes.text();
-            return JSON.parse(proxyTxt);
-          }
-
-          function showMasterFeedback(msg, isError) {
-            if (!masterDataFeedback) return;
-            masterDataFeedback.style.display = "block";
-            masterDataFeedback.style.color = isError ? "#f87171" : "#4ade80";
-            masterDataFeedback.style.borderColor = isError ? "rgba(248,113,113,0.45)" : "rgba(74,222,128,0.45)";
-            masterDataFeedback.textContent = msg;
-          }
-
-          function toggleMasterSourceFields() {
-            var isPtosr = masterSourceType && masterSourceType.value === "ptosr";
-            if (gsheetMasterFields) gsheetMasterFields.style.display = isPtosr ? "none" : "block";
-            if (ptosrMasterFields) ptosrMasterFields.style.display = isPtosr ? "block" : "none";
-          }
-          if (masterSourceType) {
-            masterSourceType.addEventListener("change", toggleMasterSourceFields);
-          }
-
-          if (loadPtosrTerminalsBtn) {
-            loadPtosrTerminalsBtn.addEventListener("click", async function () {
-              var ep = normalizePtosrEndpoints(masterPtosrUrlInput && masterPtosrUrlInput.value);
-              loadPtosrTerminalsBtn.disabled = true;
-              loadPtosrTerminalsBtn.textContent = "Memuat...";
-              showMasterFeedback("⏳ Mengambil daftar terminal dari " + ep.getTerminalUrl + "...", false);
-              try {
-                var list = await fetchJsonWithCorsFallback(ep.getTerminalUrl + "?_=" + Date.now());
-                if (Array.isArray(list) && masterTerminalSelect) {
-                  masterTerminalSelect.innerHTML = "<option value=''>-- Pilih Cabang / Terminal (" + list.length + ") --</option>" +
-                    list.map(function (t) {
-                      var val = encodeURIComponent(JSON.stringify({
-                        kd_cabang: t.KD_CABANG || "",
-                        kd_terminal: t.KD_TERMINAL || "",
-                        nm_terminal: t.NM_TERMINAL || t.NM_CABANG || ""
-                      }));
-                      var label = (t.NM_CABANG || t.KD_CABANG || "") + " - " + (t.NM_TERMINAL || t.KD_TERMINAL || "");
-                      return "<option value='" + val + "'>" + escapeHtml(label) + "</option>";
-                    }).join("");
-                  showMasterFeedback("✅ Berhasil memuat " + list.length + " daftar terminal PTOS-R.", false);
-                } else {
-                  showMasterFeedback("⚠️ Daftar terminal kosong atau format tidak sesuai.", true);
-                }
-              } catch (err) {
-                showMasterFeedback("⚠️ Gagal memuat daftar terminal: " + ((err && err.message) || "Akses lintas-domain diblokir. Silakan isi Kode Cabang & Terminal manual lalu klik Simpan."), true);
-              } finally {
-                loadPtosrTerminalsBtn.disabled = false;
-                loadPtosrTerminalsBtn.textContent = "Muat Terminal";
-              }
-            });
-          }
-
-          if (masterTerminalSelect) {
-            masterTerminalSelect.addEventListener("change", function () {
-              if (!masterTerminalSelect.value) return;
-              try {
-                var parsed = JSON.parse(decodeURIComponent(masterTerminalSelect.value));
-                if (masterKdCabangInput) masterKdCabangInput.value = parsed.kd_cabang || "";
-                if (masterKdTerminalInput) masterKdTerminalInput.value = parsed.kd_terminal || "";
-              } catch (e) {}
-            });
-          }
-
-          if (openMasterDataModalBtn && masterDataModal) {
-            openMasterDataModalBtn.addEventListener("click", function () {
-              var cfg = loadMasterDataConfig();
-              if (masterSourceType) masterSourceType.value = cfg.type || "gsheet";
-              if (masterSheetInput) masterSheetInput.value = cfg.sheetValue || DEFAULT_SHEET_CSV_URL;
-              if (masterPtosrUrlInput) masterPtosrUrlInput.value = cfg.ptosrUrl || "https://ptosr.pelindo.co.id/ScheduleBoard";
-              if (masterKdCabangInput) masterKdCabangInput.value = cfg.kdCabang || "";
-              if (masterKdTerminalInput) masterKdTerminalInput.value = cfg.kdTerminal || "";
-              if (masterDataFeedback) masterDataFeedback.style.display = "none";
-              toggleMasterSourceFields();
-              masterDataModal.classList.add("open");
-            });
-          }
-
-          /* =========================
-             4B. MODAL KONTROL JARAK JAUH TV
-             ========================= */
-          var remoteConfigModal = document.getElementById("remoteConfigModal");
-          var openRemoteConfigModalBtn = document.getElementById("openRemoteConfigModalBtn");
-          var closeRemoteConfigModalBtn = document.getElementById("closeRemoteConfigModalBtn");
-          var saveRemoteConfigBtn = document.getElementById("saveRemoteConfigBtn");
-          var clearRemoteConfigBtn = document.getElementById("clearRemoteConfigBtn");
-          var remoteEndpointUrlInput = document.getElementById("remoteEndpointUrlInput");
-          var testRemoteUrlNowBtn = document.getElementById("testRemoteUrlNowBtn");
-          var remoteLogoLeftFile = document.getElementById("remoteLogoLeftFile");
-          var remoteLogoRightFile = document.getElementById("remoteLogoRightFile");
-          var remoteDailyVideoFiles = document.getElementById("remoteDailyVideoFiles");
-          var remoteAdVideoFiles = document.getElementById("remoteAdVideoFiles");
-          var remoteDailyFileInfo = document.getElementById("remoteDailyFileInfo");
-          var remoteAdFileInfo = document.getElementById("remoteAdFileInfo");
-          var remoteDailyTimesInput = document.getElementById("remoteDailyTimesInput");
-          var remoteAdTimesInput = document.getElementById("remoteAdTimesInput");
-          var remoteConfigEditorJson = document.getElementById("remoteConfigEditorJson");
-          var remoteConfigFeedback = document.getElementById("remoteConfigFeedback");
-
-          function showRemoteConfigFeedback(msg, isError) {
-            if (!remoteConfigFeedback) return;
-            remoteConfigFeedback.style.display = "block";
-            remoteConfigFeedback.style.color = isError ? "#f87171" : "#4ade80";
-            remoteConfigFeedback.style.borderColor = isError ? "rgba(248,113,113,0.45)" : "rgba(74,222,128,0.45)";
-            remoteConfigFeedback.textContent = msg;
-          }
-
-          if (remoteDailyVideoFiles && remoteDailyFileInfo) {
-            remoteDailyVideoFiles.addEventListener("change", function () {
-              var cnt = remoteDailyVideoFiles.files ? remoteDailyVideoFiles.files.length : 0;
-              remoteDailyFileInfo.textContent = cnt > 0
-                ? ("📁 " + cnt + " file video harian dipilih (tanpa URL).")
-                : "Tanpa URL: pilih 1 atau banyak file video harian.";
-            });
-          }
-
-          if (remoteAdVideoFiles && remoteAdFileInfo) {
-            remoteAdVideoFiles.addEventListener("change", function () {
-              var cnt = remoteAdVideoFiles.files ? remoteAdVideoFiles.files.length : 0;
-              remoteAdFileInfo.textContent = cnt > 0
-                ? ("📁 " + cnt + " file video iklan dipilih (tanpa URL).")
-                : "Tanpa URL: pilih 1 atau banyak file video iklan.";
-            });
-          }
-
-          if (testRemoteUrlNowBtn) {
-            testRemoteUrlNowBtn.addEventListener("click", async function () {
-              var rawUrl = (remoteEndpointUrlInput && remoteEndpointUrlInput.value || "").trim();
-              if (!rawUrl) {
-                showRemoteConfigFeedback("⚠️ Masukkan URL Google Apps Script / JSON terlebih dahulu.", true);
-                return;
-              }
-              try {
-                localStorage.setItem(REMOTE_CONFIG_STORAGE_KEY, rawUrl);
-              } catch (e) {}
-              testRemoteUrlNowBtn.disabled = true;
-              testRemoteUrlNowBtn.textContent = "Menarik...";
-              showRemoteConfigFeedback("⏳ Menghubungkan ke URL jarak jauh...", false);
-              var res = await syncRemoteTvConfig(true);
-              testRemoteUrlNowBtn.disabled = false;
-              testRemoteUrlNowBtn.textContent = "🔄 Tarik Sekarang";
-              if (res && res.ok) {
-                var updatedInline = loadInlineRemoteConfig();
-                updatedInline.runningText = localStorage.getItem(RUNNING_TEXT_STORAGE_KEY) || updatedInline.runningText;
-                if (remoteConfigEditorJson) {
-                  remoteConfigEditorJson.value = JSON.stringify(updatedInline, null, 2);
-                }
-                showRemoteConfigFeedback("✅ Terhubung! TV kini otomatis sinkron dari Apps Script Free tiap 15 detik.", false);
-              } else {
-                showRemoteConfigFeedback("❌ Gagal menarik konfigurasi: " + ((res && res.error) || "Periksa URL & pastikan Deploy Apps Script diatur ke Anyone."), true);
-              }
-            });
-          }
-
-          if (openRemoteConfigModalBtn && remoteConfigModal) {
-            openRemoteConfigModalBtn.addEventListener("click", function () {
-              if (remoteEndpointUrlInput) {
-                remoteEndpointUrlInput.value = getActiveRemoteConfigUrl();
-              }
-              var curCfg = loadInlineRemoteConfig();
-              curCfg.runningText = localStorage.getItem(RUNNING_TEXT_STORAGE_KEY) || curCfg.runningText || DEFAULT_RUNNING_TEXT;
-              var savedThemeFlag = localStorage.getItem(THEME_STORAGE_KEY);
-              if (savedThemeFlag !== null) {
-                curCfg.themeDark = savedThemeFlag === "1";
-              }
-              if (remoteConfigEditorJson) {
-                remoteConfigEditorJson.value = JSON.stringify(curCfg, null, 2);
-              }
-              if (remoteConfigFeedback) {
-                remoteConfigFeedback.style.display = "none";
-              }
-              remoteConfigModal.classList.add("open");
-            });
-          }
-
-          if (closeRemoteConfigModalBtn && remoteConfigModal) {
-            closeRemoteConfigModalBtn.addEventListener("click", function () {
-              remoteConfigModal.classList.remove("open");
-            });
-          }
-
-          if (clearRemoteConfigBtn) {
-            clearRemoteConfigBtn.addEventListener("click", function () {
-              try {
-                localStorage.removeItem(REMOTE_CONFIG_STORAGE_KEY);
-                localStorage.removeItem(INLINE_REMOTE_CONFIG_KEY);
-                localStorage.removeItem(RUNNING_TEXT_STORAGE_KEY);
-                localStorage.setItem(THEME_STORAGE_KEY, "1");
-              } catch (e) {}
-              var defCfg = getDefaultInlineRemoteConfig();
-              if (remoteEndpointUrlInput) remoteEndpointUrlInput.value = "";
-              if (remoteLogoLeftFile) remoteLogoLeftFile.value = "";
-              if (remoteLogoRightFile) remoteLogoRightFile.value = "";
-              if (remoteDailyVideoFiles) remoteDailyVideoFiles.value = "";
-              if (remoteAdVideoFiles) remoteAdVideoFiles.value = "";
-              if (remoteConfigEditorJson) remoteConfigEditorJson.value = JSON.stringify(defCfg, null, 2);
-              applyRemoteTvConfigObject(defCfg, true);
-              applyLiveConfigFromStorage();
-              broadcastTvSync("CONFIG_UPDATED");
-              showRemoteConfigFeedback("✅ Pengaturan direset ke default.", false);
-            });
-          }
-
-          if (saveRemoteConfigBtn) {
-            saveRemoteConfigBtn.addEventListener("click", async function () {
-              var remoteUrlVal = (remoteEndpointUrlInput && remoteEndpointUrlInput.value || "").trim();
-              try {
-                if (remoteUrlVal) {
-                  localStorage.setItem(REMOTE_CONFIG_STORAGE_KEY, remoteUrlVal);
-                } else {
-                  localStorage.removeItem(REMOTE_CONFIG_STORAGE_KEY);
-                }
-              } catch (e) {}
-
-              var editorRaw = (remoteConfigEditorJson && remoteConfigEditorJson.value || "").trim();
-              var parsedEditor = {};
-
-              if (editorRaw) {
-                try {
-                  parsedEditor = JSON.parse(editorRaw);
-                  if (!parsedEditor || typeof parsedEditor !== "object") {
-                    throw new Error("Format JSON harus berupa objek");
-                  }
-                } catch (parseErr) {
-                  showRemoteConfigFeedback("❌ JSON tidak valid: " + ((parseErr && parseErr.message) || "periksa tanda koma/kurung"), true);
-                  return;
-                }
-              }
-
-              saveRemoteConfigBtn.disabled = true;
-              saveRemoteConfigBtn.textContent = "Menerapkan...";
-              try {
-                if (remoteUrlVal) {
-                  var remoteSyncRes = await syncRemoteTvConfig(true);
-                  if (remoteSyncRes && remoteSyncRes.ok) {
-                    showRemoteConfigFeedback("✅ URL Apps Script tersimpan & TV otomatis sinkron tiap 15 detik!", false);
-                    setTimeout(function () {
-                      if (remoteConfigModal) remoteConfigModal.classList.remove("open");
-                    }, 350);
-                    return;
-                  }
-                }
-
-                var lFile = remoteLogoLeftFile && remoteLogoLeftFile.files && remoteLogoLeftFile.files[0];
-                var rFile = remoteLogoRightFile && remoteLogoRightFile.files && remoteLogoRightFile.files[0];
-                var dailyFiles = remoteDailyVideoFiles && remoteDailyVideoFiles.files ? Array.from(remoteDailyVideoFiles.files) : [];
-                var adFiles = remoteAdVideoFiles && remoteAdVideoFiles.files ? Array.from(remoteAdVideoFiles.files) : [];
-
-                var logoUpdated = false;
-                if (lFile) {
-                  var lData = await readFileAsDataUrl(lFile);
-                  lData = await stripDarkBackgroundDataUrl(lData);
-                  if (lData) {
-                    localStorage.setItem(LOGO_LEFT_KEY, lData);
-                    logoUpdated = true;
-                  }
-                }
-                if (rFile) {
-                  var rData = await readFileAsDataUrl(rFile);
-                  rData = await stripDarkBackgroundDataUrl(rData);
-                  if (rData) {
-                    localStorage.setItem(LOGO_RIGHT_KEY, rData);
-                    logoUpdated = true;
-                  }
-                }
-                if (logoUpdated) {
-                  renderHeaderLogos();
-                }
-
-                var addedDaily = await appendLocalVideosToSchedule(
-                  dailyFiles,
-                  "daily",
-                  remoteDailyTimesInput && remoteDailyTimesInput.value || "08:00, 13:00"
-                );
-                var addedAd = await appendLocalVideosToSchedule(
-                  adFiles,
-                  "ad",
-                  remoteAdTimesInput && remoteAdTimesInput.value || "09:00, 15:00"
-                );
-
-                try {
-                  localStorage.setItem(INLINE_REMOTE_CONFIG_KEY, JSON.stringify(parsedEditor));
-                } catch (e) {}
-
-                applyRemoteTvConfigObject(parsedEditor, true);
-                applyLiveConfigFromStorage();
-                broadcastTvSync("CONFIG_UPDATED");
-
-                if (remoteLogoLeftFile) remoteLogoLeftFile.value = "";
-                if (remoteLogoRightFile) remoteLogoRightFile.value = "";
-                if (remoteDailyVideoFiles) remoteDailyVideoFiles.value = "";
-                if (remoteAdVideoFiles) remoteAdVideoFiles.value = "";
-                if (remoteDailyFileInfo) remoteDailyFileInfo.textContent = "Tanpa URL: pilih 1 atau banyak file video harian.";
-                if (remoteAdFileInfo) remoteAdFileInfo.textContent = "Tanpa URL: pilih 1 atau banyak file video iklan.";
-
-                var summaryParts = ["Teks & tema diterapkan"];
-                if (logoUpdated) summaryParts.push("logo lokal diperbarui");
-                if (addedDaily > 0) summaryParts.push(addedDaily + " video harian lokal disimpan");
-                if (addedAd > 0) summaryParts.push(addedAd + " video iklan lokal disimpan");
-
-                showRemoteConfigFeedback("✅ " + summaryParts.join(", ") + "!", false);
-                setTimeout(function () {
-                  if (remoteConfigModal) remoteConfigModal.classList.remove("open");
-                }, 250);
-              } finally {
-                saveRemoteConfigBtn.disabled = false;
-                saveRemoteConfigBtn.textContent = "Terapkan & Simpan";
-              }
-            });
-          }
-
-          if (closeMasterDataModalBtn && masterDataModal) {
-            closeMasterDataModalBtn.addEventListener("click", function () {
-              masterDataModal.classList.remove("open");
-            });
-          }
-          if (saveMasterDataBtn && masterDataModal) {
-            saveMasterDataBtn.addEventListener("click", async function () {
-              var nextCfg = {
-                type: (masterSourceType && masterSourceType.value) || "gsheet",
-                sheetValue: (masterSheetInput && masterSheetInput.value || "").trim() || DEFAULT_SHEET_CSV_URL,
-                ptosrUrl: (masterPtosrUrlInput && masterPtosrUrlInput.value || "").trim() || "https://ptosr.pelindo.co.id/ScheduleBoard",
-                kdCabang: (masterKdCabangInput && masterKdCabangInput.value || "").trim(),
-                kdTerminal: (masterKdTerminalInput && masterKdTerminalInput.value || "").trim()
-              };
-              localStorage.setItem(MASTER_DATA_STORAGE_KEY, JSON.stringify(nextCfg));
-              state.lastSignature = "";
-              state.currentSlide = 0;
-              saveMasterDataBtn.disabled = true;
-              saveMasterDataBtn.textContent = "Menyimpan...";
-              showMasterFeedback("⏳ Pengaturan tersimpan. Menghubungkan ke sumber data master...", false);
-
-              var result = await syncScheduleData(true);
-              saveMasterDataBtn.disabled = false;
-              saveMasterDataBtn.textContent = "Simpan & Muat Data";
-
-              if (result && result.ok) {
-                showMasterFeedback("✅ Tersimpan! Berhasil memuat " + result.count + " baris jadwal.", false);
-                setTimeout(function () {
-                  masterDataModal.classList.remove("open");
-                }, 750);
-              } else {
-                showMasterFeedback("⚠️ Pengaturan sudah TERSIMPAN, namun koneksi langsung belum mengambil data: " + ((result && result.error) || "Pastikan Kode Cabang/Terminal terisi atau server mengizinkan akses."), true);
-                setTimeout(function () {
-                  masterDataModal.classList.remove("open");
-                }, 1800);
-              }
-            });
-          }
-          if (resetMasterDataBtn) {
-            resetMasterDataBtn.addEventListener("click", async function () {
-              localStorage.removeItem(MASTER_DATA_STORAGE_KEY);
-              if (masterSourceType) masterSourceType.value = "gsheet";
-              if (masterSheetInput) masterSheetInput.value = DEFAULT_SHEET_CSV_URL;
-              toggleMasterSourceFields();
-              state.lastSignature = "";
-              state.currentSlide = 0;
-              showMasterFeedback("⏳ Mengembalikan ke data master default...", false);
-              var res = await syncScheduleData(true);
-              if (res && res.ok) {
-                showMasterFeedback("✅ Kembali ke data master default (" + res.count + " baris).", false);
-              }
-            });
-          }
-
-          async function syncScheduleData(isManual) {
-            if (state.isFetching) return { ok: false, error: "Sedang memuat data..." };
-            state.isFetching = true;
-            if (manualRefreshBtn && isManual) manualRefreshBtn.disabled = true;
-
-            try {
-              var cfg = loadMasterDataConfig();
-              var matrix = null;
-              var lastErr = "";
-
-              if (cfg.type === "ptosr") {
-                var ep = normalizePtosrEndpoints(cfg.ptosrUrl || "https://ptosr.pelindo.co.id/ScheduleBoard");
-                var sep = ep.getDataUrl.indexOf("?") === -1 ? "?" : "&";
-                var fullApi = ep.getDataUrl + sep + "kd_cabang=" + encodeURIComponent(cfg.kdCabang || "") + "&kd_terminal=" + encodeURIComponent(cfg.kdTerminal || "") + "&_t=" + Date.now();
-                var jsonList = await fetchJsonWithCorsFallback(fullApi);
-                if (!Array.isArray(jsonList)) {
-                  throw new Error("Respons API PTOS-R bukan array JSON");
-                }
-                jsonList.sort(function (a, b) {
-                  return new Date(a.ETD || 0) - new Date(b.ETD || 0);
-                });
-                matrix = [
-                  ["Nama Kapal", "Destinasi", "EST. Datang", "EST. Berangkat", "Gate / Line", "Status Keberangkatan"]
-                ].concat(jsonList.map(function (e) {
-                  return [
-                    e.NAMA_KAPAL || "-",
-                    e.NM_PORT_NEXT || "-",
-                    e.ETA || "-",
-                    e.ETD || "-",
-                    e.NO_GATE || "-",
-                    e.VESOPS_STATUS || "-"
-                  ];
-                }));
-              } else {
-                var endpoints = buildSheetEndpoints(cfg.sheetValue);
-                try {
-                  var csvSep = endpoints.csvUrl.indexOf("?") === -1 ? "?" : "&";
-                  var res = await fetch(endpoints.csvUrl + csvSep + "_t=" + Date.now(), { cache: "no-store" });
-                  if (res.ok) {
-                    var csvTxt = await res.text();
-                    if (csvTxt && csvTxt.trim().charAt(0) !== "<") {
-                      matrix = parseCsvText(csvTxt);
-                    } else {
-                      lastErr = "Google Sheet mengembalikan halaman HTML (belum dipublikasikan publik)";
-                    }
-                  } else {
-                    lastErr = "HTTP " + res.status + " saat mengambil CSV Google Sheets";
-                  }
-                } catch (e) {
-                  lastErr = e && e.message ? e.message : "Gagal fetch CSV";
-                }
-
-                if (!matrix || !matrix.length) {
-                  try {
-                    matrix = await fetchViaGvizJsonp();
-                  } catch (gvizErr) {
-                    lastErr = (gvizErr && gvizErr.message) || lastErr;
-                  }
-                }
-              }
-
-              if (matrix && matrix.length > 0) {
-                var rawHeaders = matrix[0];
-                var cleanHeaders = rawHeaders.filter(function (h) { return h !== ""; });
-                var colCount = cleanHeaders.length || 6;
-                if (cleanHeaders.length >= 2) {
-                  state.headers = cleanHeaders;
-                }
-                var dataRows = matrix.slice(1).filter(function (r) {
-                  return r.slice(0, colCount).some(function (c) { return String(c || "").trim() !== ""; });
-                });
-
-                var sig = JSON.stringify({ h: state.headers, r: dataRows });
-                if (sig !== state.lastSignature || isManual) {
-                  state.lastSignature = sig;
-                  state.rows = dataRows;
-                  renderTableAndStats(false);
-                }
-                return { ok: true, count: dataRows.length };
-              } else {
-                state.rows = [];
-                renderTableAndStats(false);
-                if (emptyMsg) {
-                  emptyMsg.textContent = "Gagal memuat Data Master: " + (lastErr || "Data kosong atau akses Google Sheets belum dibuka untuk publik.");
-                }
-                return { ok: false, error: lastErr || "Data kosong atau akses Google Sheets belum dibuka untuk publik." };
-              }
-            } catch (err) {
-              var msg = (err && err.message) || "Kesalahan koneksi Data Master";
-              console.warn("Gagal memuat Data Master:", err);
-              if (emptyMsg) {
-                emptyMsg.style.display = "block";
-                emptyMsg.textContent = "Gagal memuat Data Master: " + msg;
-              }
-              return { ok: false, error: msg };
-            } finally {
-              state.isFetching = false;
-              if (manualRefreshBtn) manualRefreshBtn.disabled = false;
-            }
-          }
-
-          function getStatusBadgeClass(statusRaw) {
-            var st = String(statusRaw || "").trim().toUpperCase();
-            if (!st) return "status-neutral";
-            if (["DELAYED", "TERTUNDA", "BATAL", "CANCELLED", "CLOSE", "CLOSED", "TUTUP"].indexOf(st) !== -1) {
-              return "status-warn";
-            }
-            if (["BOARDING", "EMBARKASI", "DEBARKASI", "DISEMBARK", "CHECKIN", "CHECK IN", "NAIK KAPAL", "TURUN KAPAL"].indexOf(st) !== -1) {
-              return "status-info";
-            }
-            if (["PERSIAPAN", "PREPARING", "SANDAR", "BERTHING", "PENYANDARAN"].indexOf(st) !== -1) {
-              return "status-prep";
-            }
-            if (["ONSCHEDULE", "ON SCHEDULE", "TERJADWAL", "BERANGKAT", "DEPARTED", "AKTIF", "OPEN"].indexOf(st) !== -1) {
-              return "status-ok";
-            }
-            return "status-neutral";
-          }
-
-          function formatDestinationHtml(destRaw) {
-            var parts = String(destRaw || "-")
-              .split(";")
-              .map(function (p) { return p.trim(); })
-              .filter(function (p) { return p.length > 0; });
-            return parts.length ? escapeHtml(parts.join(" → ")) : "-";
-          }
-
-          function formatGateHtml(gateRaw) {
-            var parts = String(gateRaw || "-")
-              .split(";")
-              .map(function (g) { return g.trim(); })
-              .filter(function (g) { return g.length > 0; });
-            if (!parts.length) return "<span class='gate-pill'>-</span>";
-            return parts.map(function (g) {
-              return "<span class='gate-pill'>" + escapeHtml(g) + "</span>";
-            }).join("");
-          }
-
-          function renderTableAndStats(isSlideTransition) {
-            var rows = state.rows || [];
-            var totalRows = rows.length;
-
-            if (statTableCount) statTableCount.textContent = String(totalRows);
-
-            var activeCount = rows.filter(function (r) {
-              var st = String(r[r.length - 1] || "").toUpperCase();
-              return st && ["CLOSE", "CLOSED", "BATAL", "CANCELLED"].indexOf(st) === -1;
-            }).length;
-            if (statActiveCount) statActiveCount.textContent = String(activeCount);
-
-            if (thead) {
-              var hdrs = (state.headers && state.headers.length)
-                ? state.headers
-                : ["Nama Kapal", "Destinasi", "EST. Datang", "EST. Berangkat", "Gate / Line", "Status Keberangkatan"];
-              thead.innerHTML = "<tr>" + hdrs.map(function (h) {
-                return "<th>" + escapeHtml(h) + "</th>";
-              }).join("") + "</tr>";
-            }
-
-            if (!totalRows) {
-              if (tbody) tbody.innerHTML = "";
-              if (emptyMsg) emptyMsg.style.display = "block";
-              if (slidePageBadge) slidePageBadge.classList.remove("visible");
-              return;
-            }
-
-            if (emptyMsg) emptyMsg.style.display = "none";
-
-            var totalSlides = Math.max(1, Math.ceil(totalRows / ROWS_PER_SLIDE));
-            if (state.currentSlide >= totalSlides) state.currentSlide = 0;
-
-            var startIdx = state.currentSlide * ROWS_PER_SLIDE;
-            var visibleRows = rows.slice(startIdx, startIdx + ROWS_PER_SLIDE);
-
-            if (slidePageBadge) {
-              if (totalSlides > 1) {
-                slidePageBadge.textContent = "Halaman " + (state.currentSlide + 1) + " / " + totalSlides;
-                slidePageBadge.classList.add("visible");
-              } else {
-                slidePageBadge.classList.remove("visible");
-              }
-            }
-
-            if (tbody) {
-              if (isSlideTransition) {
-                tbody.classList.remove("slide-animate");
-                void tbody.offsetWidth;
-                tbody.classList.add("slide-animate");
-              }
-
-              var colCount = (state.headers && state.headers.length) || 6;
-              tbody.innerHTML = visibleRows.map(function (r) {
-                var cells = [];
-                for (var c = 0; c < colCount; c++) {
-                  var val = r[c] != null ? String(r[c]).trim() : "-";
-                  var hdrName = String((state.headers && state.headers[c]) || "").toLowerCase();
-
-                  if (c === 0 || hdrName.indexOf("kapal") !== -1) {
-                    cells.push("<td><span class='ship-name'>" + escapeHtml(val || "-") + "</span></td>");
-                  } else if (hdrName.indexOf("destinasi") !== -1 || hdrName.indexOf("tujuan") !== -1 || c === 1) {
-                    cells.push("<td>" + formatDestinationHtml(val) + "</td>");
-                  } else if (hdrName.indexOf("gate") !== -1 || hdrName.indexOf("line") !== -1) {
-                    cells.push("<td>" + formatGateHtml(val) + "</td>");
-                  } else if (c === colCount - 1 || hdrName.indexOf("status") !== -1) {
-                    var badgeCls = getStatusBadgeClass(val);
-                    cells.push("<td><span class='status-badge " + badgeCls + "'>" + escapeHtml(val || "-") + "</span></td>");
-                  } else {
-                    cells.push("<td>" + escapeHtml(val || "-") + "</td>");
-                  }
-                }
-                return "<tr>" + cells.join("") + "</tr>";
-              }).join("");
-            }
-          }
-
-          function describeWeatherCode(code) {
-            if (code === 0) return { icon: "☀️", text: "Cerah" };
-            if (code >= 1 && code <= 3) return { icon: "⛅", text: "Cerah Berawan" };
-            if (code >= 45 && code <= 48) return { icon: "🌫️", text: "Berkabut" };
-            if (code >= 51 && code <= 67) return { icon: "🌧️", text: "Hujan Ringan" };
-            if (code >= 80 && code <= 82) return { icon: "🌦️", text: "Hujan Lokal" };
-            if (code >= 95) return { icon: "⛈️", text: "Hujan Petir" };
-            return { icon: "⛅", text: "Berawan" };
-          }
-
-          if (manualRefreshBtn) {
-            manualRefreshBtn.addEventListener("click", function () {
-              syncScheduleData(true);
-              syncRemoteTvConfig(true);
-            });
-          }
-
-          syncScheduleData(false);
-          syncRemoteTvConfig(false);
-
+          setInterval(updateLiveClock, 1000);
+          setInterval(loadMasterSchedule, 5000);
           setInterval(function () {
-            applyLiveConfigFromStorage();
-            syncScheduleData(false);
-          }, 5000);
+            syncRemoteConfig(false);
+          }, 15000);
+          setInterval(loadWeatherDumai, 600000);
 
-          setInterval(function () {
-            syncRemoteTvConfig(false);
-          }, REMOTE_SYNC_INTERVAL_MS);
-
-          setTimeout(checkForLivePageUpdate, 8000);
-          setInterval(checkForLivePageUpdate, 20000);
-
-          document.addEventListener("visibilitychange", function () {
-            if (!document.hidden) {
-              applyLiveConfigFromStorage();
-              syncRemoteTvConfig(false);
-              ensureVideosPersistedOnStartup();
-              syncScheduleData(false);
-              checkScheduledVideosTick();
-              applyAdaptiveFullscreenScale();
+          state.slideTimer = setInterval(function () {
+            const totalPages = Math.max(1, Math.ceil(state.rows.length / state.pageSize));
+            if (totalPages > 1) {
+              state.currentPage = (state.currentPage + 1) % totalPages;
+              renderTablePage();
             }
-          });
-
-          setInterval(function () {
-            if (state.activeVideoScheduleId) return;
-            var totalSlides = Math.ceil((state.rows || []).length / ROWS_PER_SLIDE);
-            if (totalSlides > 1) {
-              state.currentSlide = (state.currentSlide + 1) % totalSlides;
-              renderTableAndStats(true);
-            }
-          }, SLIDE_INTERVAL_MS);
-
-          async function fetchDumaiWeather() {
-            try {
-              var url = "https://api.open-meteo.com/v1/forecast?latitude=1.6667&longitude=101.45&current_weather=true&timezone=Asia%2FJakarta";
-              var res = await fetch(url);
-              if (!res.ok) return;
-              var data = await res.json();
-              if (data && data.current_weather) {
-                var temp = Math.round(data.current_weather.temperature);
-                var wInfo = describeWeatherCode(data.current_weather.weathercode);
-                if (statWeather) statWeather.textContent = wInfo.icon + " " + temp + "°C";
-                if (statWeatherDesc) statWeatherDesc.textContent = wInfo.text + " • Dumai (Open-Meteo)";
-              }
-            } catch (e) {}
-          }
-
-          fetchDumaiWeather();
-          setInterval(fetchDumaiWeather, 600000);
+          }, 10000);
         } catch (err) {
-          console.error("Dashboard initialization error:", err);
+          console.error("Gagal menginisialisasi dashboard:", err);
         }
       }
 
